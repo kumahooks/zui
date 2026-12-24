@@ -1,3 +1,5 @@
+//! The theme module defines zui's appearance model. Typography, layout defaults, and the color palette are defined here
+//! and bundled into a `Theme` struct.
 const std = @import("std");
 
 const raylib = @import("raylib");

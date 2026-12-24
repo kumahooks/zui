@@ -1,3 +1,19 @@
+//! The root module is zui's public surface and per-frame orchestrator.
+//!
+//! `Orchestrator` owns the only state that survives between frames:
+//!     - the mouse snapshot;
+//!     - fixed-capacity layout and identity stacks;
+//!     - the ids owning hover and the current claim.
+//!
+//! Nothing is allocated. A frame is basically:
+//!     1. update_start(page)                       -> push_layout(page), mouse_state.update()
+//!         a. push_layout(body)                    -> nested body rectangle
+//!         b. declare_layout_row(widths, height)
+//!         c. next_layout(&theme.layout)           -> screen rectangle
+//!         d. update_item(rectangle, id)           -> ItemState
+//!         e. pop_layout()
+//!     2. update_finish()                          -> asserts stacks are balanced and releases the claimed item
+//!
 const std = @import("std");
 
 const raylib = @import("raylib");
@@ -5,12 +21,13 @@ const raylib = @import("raylib");
 pub const button = @import("button.zig");
 pub const header = @import("header.zig");
 pub const layout = @import("layout.zig");
+pub const mouse = @import("mouse.zig");
 pub const text = @import("text.zig");
 pub const theme = @import("theme.zig");
 
 /// An item identity, derived from given bytes.
 pub const Id = u64;
-/// The value hover and active hold when no item owns them.
+/// The value hover_item_id and claimed_item_id hold when no item owns them.
 pub const id_none: Id = 0;
 /// Seed for root-level items.
 const id_root_seed: Id = std.math.maxInt(Id);
@@ -33,29 +50,12 @@ pub const WidgetResult = struct {
     held: bool = false,
 };
 
-/// The hover and active ownership of one item.
+/// The hover and claim ownership of one item.
 pub const ItemState = struct {
     /// The item owns the mouse pointer hovering over it.
     hovered: bool,
-    /// The item owns the mouse press until it releases.
-    active: bool,
-};
-
-/// The mouse snapshot for one frame.
-const MouseState = struct {
-    const Self = @This();
-
-    position: raylib.Vector2,
-    press: bool,
-    hold: bool,
-    release: bool,
-
-    fn update(self: *Self) void {
-        self.position = raylib.getMousePosition();
-        self.press = raylib.isMouseButtonPressed(raylib.MouseButton.left);
-        self.hold = raylib.isMouseButtonDown(raylib.MouseButton.left);
-        self.release = raylib.isMouseButtonReleased(raylib.MouseButton.left);
-    }
+    /// The item has claimed the mouse press until release.
+    claimed: bool,
 };
 
 pub const Orchestrator = struct {
@@ -71,13 +71,13 @@ pub const Orchestrator = struct {
     /// Item owning hover, or `id_none`. Written only by `update_item`.
     hover_item_id: Id = id_none,
     /// Item owning the current press, or `id_none`. Written by `update_item` and cleared by `update_finish`.
-    active_item_id: Id = id_none,
+    claimed_item_id: Id = id_none,
 
-    mouse_state: MouseState = .{
+    mouse_state: mouse.MouseState = .{
         .position = .{ .x = 0, .y = 0 },
-        .press = false,
-        .hold = false,
-        .release = false,
+        .pressed = false,
+        .held = false,
+        .released = false,
     },
 
     /// Begins a frame, gathering input.
@@ -101,34 +101,36 @@ pub const Orchestrator = struct {
         self.mouse_state.update();
     }
 
-    /// Ends a frame, releasing the active item once the mouse is up.
+    /// Ends a frame, releasing the claimed item once the mouse is up.
     pub fn update_finish(self: *Self) void {
         std.debug.assert(self.id_stack_length == 0);
-        std.debug.assert(self.layout_stack_length == 1);
+        std.debug.assert(self.layout_stack_length == 1); // only the app's root page layout should remain here.
 
         self.layout_stack_length = 0;
 
-        if (self.mouse_state.hold) return;
+        if (self.mouse_state.held) return;
 
-        self.active_item_id = id_none;
+        self.claimed_item_id = id_none;
     }
 
-    /// Updates hover and active ownership for the item occupying `rectangle`, and reports what the item now owns.
+    /// Updates hover and claimed ownership for the item occupying `rectangle`, and reports what the item now owns.
     ///
     /// Must run after `update_start` and before `update_finish`, within a widget renderer.
     pub fn update_item(self: *Self, rectangle: raylib.Rectangle, id: Id) ItemState {
         std.debug.assert(id != id_none);
-        std.debug.assert(rectangle.x >= 0);
-        std.debug.assert(rectangle.y >= 0);
-        std.debug.assert(rectangle.width >= 0);
-        std.debug.assert(rectangle.height >= 0);
         std.debug.assert(std.math.isFinite(rectangle.x));
+        std.debug.assert(rectangle.x >= 0);
         std.debug.assert(std.math.isFinite(rectangle.y));
+        std.debug.assert(rectangle.y >= 0);
+        std.debug.assert(std.math.isFinite(rectangle.width));
+        std.debug.assert(rectangle.width >= 0);
+        std.debug.assert(std.math.isFinite(rectangle.height));
+        std.debug.assert(rectangle.height >= 0);
 
         const is_mouse_pointer_inside: bool = self.is_mouse_in(rectangle);
 
         // hover is owned: while an action is held it stays with the item while the pointer is above it.
-        if (is_mouse_pointer_inside and !self.mouse_state.hold) {
+        if (is_mouse_pointer_inside and !self.mouse_state.held) {
             self.hover_item_id = id;
         } else {
             if (!is_mouse_pointer_inside and self.hover_item_id == id) {
@@ -137,29 +139,31 @@ pub const Orchestrator = struct {
             }
         }
 
-        // the area where the press happened claims the item under the pointer as active.
-        if (self.mouse_state.press and is_mouse_pointer_inside) {
-            self.active_item_id = id;
+        // the area where the press happened claims the item under the pointer.
+        if (self.mouse_state.pressed and is_mouse_pointer_inside) {
+            self.claimed_item_id = id;
         }
 
         return .{
             .hovered = self.hover_item_id == id,
-            .active = self.active_item_id == id,
+            .claimed = self.claimed_item_id == id,
         };
     }
 
-    /// Returns whether `mouse_position` is within `rectangle`.
+    /// Returns whether `mouse_state.position` is within `rectangle`.
     ///
     /// `rectangle` must be finite with a non-negative width and height.
     pub fn is_mouse_in(self: *const Self, rectangle: raylib.Rectangle) bool {
         std.debug.assert(std.math.isFinite(self.mouse_state.position.x));
         std.debug.assert(std.math.isFinite(self.mouse_state.position.y));
-        std.debug.assert(rectangle.x >= 0);
-        std.debug.assert(rectangle.y >= 0);
-        std.debug.assert(rectangle.width >= 0);
-        std.debug.assert(rectangle.height >= 0);
         std.debug.assert(std.math.isFinite(rectangle.x));
+        std.debug.assert(rectangle.x >= 0);
         std.debug.assert(std.math.isFinite(rectangle.y));
+        std.debug.assert(rectangle.y >= 0);
+        std.debug.assert(std.math.isFinite(rectangle.width));
+        std.debug.assert(rectangle.width >= 0);
+        std.debug.assert(std.math.isFinite(rectangle.height));
+        std.debug.assert(rectangle.height >= 0);
 
         if (self.mouse_state.position.x >= rectangle.x and self.mouse_state.position.x < rectangle.x + rectangle.width) {
             if (self.mouse_state.position.y >= rectangle.y and self.mouse_state.position.y < rectangle.y + rectangle.height) {
@@ -224,12 +228,12 @@ pub const Orchestrator = struct {
     /// The layout stack is cleared by `update_finish`. Pushed layouts should be called between `update_start` and `update_finish`.
     pub fn push_layout(self: *Self, body_rectangle: raylib.Rectangle) void {
         std.debug.assert(std.math.isFinite(body_rectangle.x));
-        std.debug.assert(std.math.isFinite(body_rectangle.y));
-        std.debug.assert(std.math.isFinite(body_rectangle.width));
-        std.debug.assert(std.math.isFinite(body_rectangle.height));
         std.debug.assert(body_rectangle.x >= 0);
+        std.debug.assert(std.math.isFinite(body_rectangle.y));
         std.debug.assert(body_rectangle.y >= 0);
+        std.debug.assert(std.math.isFinite(body_rectangle.width));
         std.debug.assert(body_rectangle.width >= 0);
+        std.debug.assert(std.math.isFinite(body_rectangle.height));
         std.debug.assert(body_rectangle.height >= 0);
         std.debug.assert(self.layout_stack_length < layout_stack_capacity);
 
@@ -255,21 +259,20 @@ pub const Orchestrator = struct {
     /// Always requires a layout pushed by `push_layout`.
     pub fn next_layout(self: *Self, layout_defaults: *const theme.Layout) raylib.Rectangle {
         std.debug.assert(std.math.isFinite(layout_defaults.widget_size.x));
-        std.debug.assert(std.math.isFinite(layout_defaults.widget_size.y));
         std.debug.assert(layout_defaults.widget_size.x > 0);
+        std.debug.assert(std.math.isFinite(layout_defaults.widget_size.y));
         std.debug.assert(layout_defaults.widget_size.y > 0);
         std.debug.assert(std.math.isFinite(layout_defaults.widget_spacing));
         std.debug.assert(layout_defaults.widget_spacing >= 0);
 
         var current_layout: *layout.Layout = self.get_current_layout();
-        var rectangle_result: raylib.Rectangle = .{ .x = 0, .y = 0, .width = 0, .height = 0 };
-
         // if every slot in the row has been used, start a new row below the last one.
         if (current_layout.slot_next == current_layout.slot_count) {
             current_layout.start_row();
         }
 
         // the slot starts at the body origin plus its local position. `x` is the current column, while `y` is the current row.
+        var rectangle_result: raylib.Rectangle = .{ .x = 0, .y = 0, .width = 0, .height = 0 };
         rectangle_result.x = current_layout.body_rectangle.x + current_layout.slot_position.x;
         rectangle_result.y = current_layout.body_rectangle.y + current_layout.slot_position.y;
 

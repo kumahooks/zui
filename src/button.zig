@@ -1,3 +1,4 @@
+//! The button module defines zui's button widget, an interactive label that reports clicks and holds.
 const std = @import("std");
 
 const raylib = @import("raylib");
@@ -49,20 +50,20 @@ pub fn render(orchestrator: *zui.Orchestrator, label: [:0]const u8, rectangle: r
 
     const id: zui.Id = orchestrator.get_id(label);
 
-    // updates the hover and active status based on mouse position and the button's slot area.
+    // updates the hovered and claimed status based on mouse position and the button's slot area.
     const item_state: zui.ItemState = orchestrator.update_item(rectangle, id);
 
     // handles the mouse action.
     var result: zui.WidgetResult = .{};
-    if (item_state.active) {
-        if (item_state.hovered) result.clicked = orchestrator.mouse_state.release;
+    if (item_state.claimed) {
+        if (item_state.hovered) result.clicked = orchestrator.mouse_state.released;
 
-        result.held = orchestrator.mouse_state.hold;
+        result.held = orchestrator.mouse_state.held;
     }
 
     // draws the button at the slot's top-left corner.
     var color: raylib.Color = text_color;
-    if (item_state.active) {
+    if (item_state.claimed) {
         color = text_active_color;
     } else {
         if (item_state.hovered) {

@@ -1,3 +1,4 @@
+//! The header module defines zui's header widget, a line on top of the given rectangle.
 const std = @import("std");
 
 const raylib = @import("raylib");

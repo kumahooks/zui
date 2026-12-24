@@ -1,3 +1,4 @@
+//! The text module defines zui's text primitive.
 const std = @import("std");
 
 const raylib = @import("raylib");

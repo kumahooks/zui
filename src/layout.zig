@@ -1,3 +1,24 @@
+//! The layout module defines zui's row layout engine. Callers describe a row with a list of slot widths and one shared
+//! height, and the engine hands out those slots left to right from a single x cursor until the row is exhausted.
+//!
+//! The y cursor is carried separately as `next_row_y`, so the next row starts below the tallest previous row plus spacing.
+//! Widths are either `exact`, `fill`, or `default`.
+//!
+//! -----------------------------------------------------------------------------------------
+//!     slot_position.y = row top
+//!     slot_position.x = next slot
+//!
+//!     +---------+---------+---------------+
+//!     | slot 0  | slot 1  | slot 2 (.fill)|
+//!     +---------+---------+---------------+
+//!     ^                   ^
+//!     x = 0               slot_position.x
+//!
+//!     next_layout: slot_position.x += width + spacing
+//!                  next_row_y = max(next_row_y, slot_position.y + slot_height + spacing)
+//!     start_row:   slot_position = (0, next_row_y)
+//! -----------------------------------------------------------------------------------------
+//!
 const std = @import("std");
 
 const raylib = @import("raylib");
