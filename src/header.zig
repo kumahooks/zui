@@ -17,9 +17,13 @@ pub const Options = struct {
     background_color: ?raylib.Color = null,
 };
 
+const Action = struct {
+    label: [:0]const u8,
+    enabled: bool,
+};
+
 const defaults = struct {
     const left_padding: f32 = 8;
-    const slot_capacity: u8 = 4;
 };
 
 pub fn render(orchestrator: *zui.Orchestrator, rectangle: raylib.Rectangle, theme: *const zui.theme.Theme, options: Options) void {
@@ -39,61 +43,52 @@ pub fn render(orchestrator: *zui.Orchestrator, rectangle: raylib.Rectangle, them
     std.debug.assert(std.math.isFinite(left_padding));
     std.debug.assert(left_padding >= 0);
 
-    const has_title: bool = options.title != null;
-    const has_actions: bool = options.minimize or options.maximize or options.exit;
-    if (has_title or has_actions) {
-        var slot_widths: [defaults.slot_capacity]zui.layout.SlotWidth = @splat(.default);
-        var slot_count: u8 = 0;
+    const actions = [_]Action{
+        .{ .label = "-", .enabled = options.minimize },
+        .{ .label = "O", .enabled = options.maximize },
+        .{ .label = "X", .enabled = options.exit },
+    };
 
-        // with or without title, the fill space from the left must remain.
-        slot_widths[slot_count] = .{ .fill = 1 };
-        slot_count += 1;
-
-        if (options.minimize) {
-            slot_widths[slot_count] = .default;
-            slot_count += 1;
+    var enabled_action_count: u8 = 0;
+    for (actions) |action| {
+        if (action.enabled) {
+            enabled_action_count += 1;
         }
-        if (options.maximize) {
-            slot_widths[slot_count] = .default;
-            slot_count += 1;
-        }
-        if (options.exit) {
-            slot_widths[slot_count] = .default;
-            slot_count += 1;
-        }
-
-        const inner_rectangle: raylib.Rectangle = .{
-            .x = rectangle.x + left_padding,
-            .y = rectangle.y,
-            .width = @max(0, rectangle.width - left_padding),
-            .height = rectangle.height,
-        };
-
-        orchestrator.push_layout(inner_rectangle);
-        orchestrator.push_id("header");
-        orchestrator.declare_layout_row(slot_widths[0..slot_count], inner_rectangle.height);
-
-        const title_rectangle: raylib.Rectangle = orchestrator.next_layout(&theme.layout);
-        if (options.title) |title| {
-            zui.text.render(title, title_rectangle, theme, .{ .color = options.title_color, .alignment = .left });
-        }
-
-        if (options.minimize) {
-            const minimize_rectangle: raylib.Rectangle = orchestrator.next_layout(&theme.layout);
-            _ = zui.button.render(orchestrator, "-", minimize_rectangle, theme, .{});
-        }
-        if (options.maximize) {
-            const maximize_rectangle: raylib.Rectangle = orchestrator.next_layout(&theme.layout);
-            _ = zui.button.render(orchestrator, "O", maximize_rectangle, theme, .{});
-        }
-        if (options.exit) {
-            const exit_rectangle: raylib.Rectangle = orchestrator.next_layout(&theme.layout);
-            _ = zui.button.render(orchestrator, "X", exit_rectangle, theme, .{});
-        }
-
-        orchestrator.pop_id();
-        orchestrator.pop_layout();
     }
+
+    if (options.title == null and enabled_action_count == 0) return;
+
+    // title (empty or not) + quantity of actions enabled.
+    const slot_count: u8 = 1 + enabled_action_count;
+    var slot_widths: [1 + actions.len]zui.layout.SlotWidth = @splat(.default);
+    slot_widths[0] = .{ .fill = 1 }; // title slot.
+
+    const inner_rectangle: raylib.Rectangle = .{
+        .x = rectangle.x + left_padding,
+        .y = rectangle.y,
+        .width = @max(0, rectangle.width - left_padding),
+        .height = rectangle.height,
+    };
+
+    orchestrator.push_layout(inner_rectangle);
+    orchestrator.push_id("header");
+    orchestrator.declare_layout_row(slot_widths[0..slot_count], inner_rectangle.height);
+
+    // with or without title, the fill space from the left must remain.
+    const title_rectangle: raylib.Rectangle = orchestrator.next_layout(&theme.layout);
+    if (options.title) |title| {
+        zui.text.render(title, title_rectangle, theme, .{ .color = options.title_color, .alignment = .left });
+    }
+
+    for (actions) |action| {
+        if (action.enabled) {
+            const action_rectangle: raylib.Rectangle = orchestrator.next_layout(&theme.layout);
+            _ = zui.button.render(orchestrator, action.label, action_rectangle, theme, .{});
+        }
+    }
+
+    orchestrator.pop_id();
+    orchestrator.pop_layout();
 }
 
 // TODO: implement tests
