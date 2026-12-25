@@ -26,6 +26,15 @@ pub fn main() !void {
     var orchestrator: zui.Orchestrator = .{};
     const theme: zui.theme.Theme = zui.theme.default(font);
 
+    var header_theme: zui.theme.Theme = theme;
+    header_theme.layout = .{
+        .widget_size = .{
+            .x = constants.header_action_width,
+            .y = theme.layout.widget_size.y,
+        },
+        .widget_spacing = constants.header_action_spacing,
+    };
+
     while (!raylib.windowShouldClose()) {
         raylib.beginDrawing();
         raylib.clearBackground(theme.palette.background);
@@ -40,39 +49,13 @@ pub fn main() !void {
         orchestrator.update_start(page);
 
         // main window header.
-        const header_width: [1]zui.layout.SlotWidth = .{
-            .fill,
-        };
-        orchestrator.declare_layout_row(&header_width, constants.header_height);
-        const header_rectangle: raylib.Rectangle = orchestrator.next_layout(&theme.layout);
-        zui.header.render(header_rectangle, &theme, .{ .title = constants.window_title });
-
-        // body content after the header.
-        const page_padding: f32 = constants.page_padding;
-        const content: raylib.Rectangle = .{
-            .x = page.x + page_padding,
-            .y = page.y + constants.header_height + page_padding,
-            .width = @max(0, page.width - page_padding * 2),
-            .height = @max(0, page.height - constants.header_height - page_padding * 2),
-        };
-        orchestrator.push_layout(content);
-
-        // test buttons.
-        const test_slot_widths: [3]zui.layout.SlotWidth = .{
-            .{ .exact = 100 },
-            .{ .exact = 100 },
-            .{ .exact = 100 },
-        };
-        orchestrator.declare_layout_row(&test_slot_widths, theme.typography.size);
-
-        const test_labels: [3][:0]const u8 = .{ "-", "O", "X" };
-        for (test_labels) |label| {
-            const rectangle: raylib.Rectangle = orchestrator.next_layout(&theme.layout);
-            _ = zui.button.render(&orchestrator, label, rectangle, &theme, .{});
-        }
-
-        orchestrator.pop_layout();
-
+        orchestrator.declare_layout_row(&.{.{ .fill = 1 }}, constants.header_height);
+        zui.header.render(&orchestrator, orchestrator.next_layout(&theme.layout), &header_theme, .{
+            .title = constants.window_title,
+            .minimize = true,
+            .maximize = true,
+            .exit = true,
+        });
         orchestrator.update_finish();
 
         raylib.endDrawing();

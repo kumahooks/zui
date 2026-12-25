@@ -34,8 +34,8 @@ pub const SlotWidth = union(enum) {
     /// Exactly this many pixels.
     exact: f32,
 
-    /// From the last slot position to the body's right edge.
-    fill,
+    /// Absorbs the space left, after dividing it into parts.
+    fill: f32,
 
     /// The default widget width.
     default,
@@ -50,8 +50,10 @@ pub const Layout = struct {
     /// Local position of where the next slot starts. While slots are built, only x advances.
     slot_position: raylib.Vector2 = .{ .x = 0, .y = 0 },
 
-    /// Declared dimensions of each slot within the current row.
+    /// Slots within a row.
     slot_widths: [slot_width_capacity]SlotWidth = @splat(.default),
+    /// Width of each "fill" slot type, resolved lazily by next_layout.
+    fill_part_width: ?f32 = null,
     slot_height: f32 = 0,
     slot_count: u8 = 0,
     slot_next: u8 = 0,
@@ -65,8 +67,22 @@ pub const Layout = struct {
         std.debug.assert(slot_widths.len > 0);
         std.debug.assert(std.math.isFinite(slot_height));
         std.debug.assert(slot_height >= 0);
+        for (slot_widths) |slot_width| {
+            switch (slot_width) {
+                .exact => |exact_width| {
+                    std.debug.assert(std.math.isFinite(exact_width));
+                    std.debug.assert(exact_width >= 0);
+                },
+                .fill => |parts| {
+                    std.debug.assert(std.math.isFinite(parts));
+                    std.debug.assert(parts > 0);
+                },
+                .default => {},
+            }
+        }
 
         @memcpy(self.slot_widths[0..slot_widths.len], slot_widths);
+        self.fill_part_width = null;
         self.slot_count = @intCast(slot_widths.len);
         self.slot_height = slot_height;
         self.start_row();

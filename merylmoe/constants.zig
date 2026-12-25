@@ -15,8 +15,8 @@ pub const font_embed: []const u8 = @embedFile("assets/0xProtoNerdFont-Regular.tt
 pub const font_size: f32 = 32;
 
 pub const header_height: f32 = 36;
-
-pub const page_padding: f32 = 8;
+pub const header_action_width: f32 = 32;
+pub const header_action_spacing: f32 = 0;
 
 comptime {
     std.debug.assert(raylib_target_fps > 0);
@@ -30,5 +30,6 @@ comptime {
 
     std.debug.assert(header_height > font_size);
 
-    std.debug.assert(page_padding >= 0);
+    std.debug.assert(header_action_width > 0);
+    std.debug.assert(header_action_spacing >= 0);
 }

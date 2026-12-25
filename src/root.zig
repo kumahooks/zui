@@ -266,6 +266,9 @@ pub const Orchestrator = struct {
         std.debug.assert(layout_defaults.widget_spacing >= 0);
 
         var current_layout: *layout.Layout = self.get_current_layout();
+        std.debug.assert(current_layout.slot_count > 0);
+        std.debug.assert(current_layout.slot_next <= current_layout.slot_count);
+
         // if every slot in the row has been used, start a new row below the last one.
         if (current_layout.slot_next == current_layout.slot_count) {
             current_layout.start_row();
@@ -276,12 +279,44 @@ pub const Orchestrator = struct {
         rectangle_result.x = current_layout.body_rectangle.x + current_layout.slot_position.x;
         rectangle_result.y = current_layout.body_rectangle.y + current_layout.slot_position.y;
 
+        // resolves the fill share once per declared row and reuses it for the remaining slots.
+        if (current_layout.fill_part_width == null) {
+            var total_fixed_width: f32 = 0;
+            var total_fill_parts: f32 = 0;
+            for (current_layout.slot_widths[0..current_layout.slot_count]) |slot_width| {
+                switch (slot_width) {
+                    .exact => |exact_width| total_fixed_width += exact_width,
+                    .fill => |parts| total_fill_parts += parts,
+                    .default => total_fixed_width += layout_defaults.widget_size.x,
+                }
+            }
+
+            std.debug.assert(std.math.isFinite(total_fixed_width));
+            std.debug.assert(std.math.isFinite(total_fill_parts));
+
+            const remaining_space: f32 = @max(
+                // total width - total fixed width of other slots - spacing between slots * (total slots-1).
+                current_layout.body_rectangle.width - total_fixed_width - layout_defaults.widget_spacing * (current_layout.slot_count - 1),
+                0,
+            );
+            std.debug.assert(std.math.isFinite(remaining_space));
+
+            const fill_part_width: f32 = if (total_fill_parts > 0) remaining_space / total_fill_parts else 0;
+            std.debug.assert(std.math.isFinite(fill_part_width));
+            std.debug.assert(fill_part_width >= 0);
+
+            current_layout.fill_part_width = fill_part_width;
+        }
+
         // calculate the width of the current slot based on `slot_widths[slot_next]`.
         const width: f32 = switch (current_layout.slot_widths[current_layout.slot_next]) {
             .exact => |exact_width| exact_width,
-            .fill => current_layout.body_rectangle.width - current_layout.slot_position.x,
+            .fill => |parts| current_layout.fill_part_width.? * parts,
             .default => layout_defaults.widget_size.x,
         };
+        std.debug.assert(std.math.isFinite(width));
+        std.debug.assert(width >= 0);
+
         rectangle_result.width = width;
 
         // calculate the height of the new slot. it's either defined as `slot_height` or falls back to the layout defaults' `widget_size.y`.
