@@ -29,7 +29,7 @@ pub fn render(text: [:0]const u8, rectangle: raylib.Rectangle, theme: *const zui
 
     const font_size: f32 = options.font_size orelse theme.typography.size;
     const font_spacing: f32 = options.font_spacing orelse theme.typography.spacing;
-    const color: raylib.Color = options.color orelse theme.palette.text;
+    const color: raylib.Color = options.color orelse theme.palette.text_primary;
 
     std.debug.assert(std.math.isFinite(font_size));
     std.debug.assert(font_size > 0);

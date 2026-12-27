@@ -11,13 +11,18 @@ pub const Options = struct {
     title_color: ?raylib.Color = null,
 
     minimize: bool = false,
-    maximize: bool = false,
     exit: bool = false,
 
     background_color: ?raylib.Color = null,
 };
 
+const ActionKind = enum {
+    minimize,
+    exit,
+};
+
 const Action = struct {
+    kind: ActionKind,
     label: [:0]const u8,
     enabled: bool,
 };
@@ -36,7 +41,7 @@ pub fn render(orchestrator: *zui.Orchestrator, rectangle: raylib.Rectangle, them
     std.debug.assert(std.math.isFinite(rectangle.height));
     std.debug.assert(rectangle.height > 0);
 
-    const background_color: raylib.Color = options.background_color orelse theme.palette.background_header;
+    const background_color: raylib.Color = options.background_color orelse theme.palette.surface;
     raylib.drawRectangleRec(rectangle, background_color);
 
     const left_padding: f32 = options.left_padding orelse defaults.left_padding;
@@ -44,9 +49,8 @@ pub fn render(orchestrator: *zui.Orchestrator, rectangle: raylib.Rectangle, them
     std.debug.assert(left_padding >= 0);
 
     const actions = [_]Action{
-        .{ .label = "-", .enabled = options.minimize },
-        .{ .label = "O", .enabled = options.maximize },
-        .{ .label = "X", .enabled = options.exit },
+        .{ .kind = .minimize, .label = "-", .enabled = options.minimize },
+        .{ .kind = .exit, .label = "X", .enabled = options.exit },
     };
 
     var enabled_action_count: u8 = 0;
@@ -77,14 +81,39 @@ pub fn render(orchestrator: *zui.Orchestrator, rectangle: raylib.Rectangle, them
     // with or without title, the fill space from the left must remain.
     const title_rectangle: raylib.Rectangle = orchestrator.next_layout(&theme.layout);
     if (options.title) |title| {
-        zui.text.render(title, title_rectangle, theme, .{ .color = options.title_color, .alignment = .left });
+        zui.text.render(title, title_rectangle, theme, .{
+            .color = options.title_color orelse theme.palette.accent_confirm,
+            .alignment = .left,
+        });
     }
 
     for (actions) |action| {
         if (action.enabled) {
             const action_rectangle: raylib.Rectangle = orchestrator.next_layout(&theme.layout);
+            const background_hovered_color: raylib.Color = switch (action.kind) {
+                .minimize => theme.palette.surface_hover,
+                .exit => theme.palette.accent_danger,
+            };
+            const background_active_color: raylib.Color = switch (action.kind) {
+                .minimize => theme.palette.surface_active,
+                .exit => theme.palette.accent_danger,
+            };
+            const label_hovered_color: raylib.Color = switch (action.kind) {
+                .minimize => theme.palette.text_primary,
+                .exit => theme.palette.background,
+            };
+            const label_active_color: raylib.Color = switch (action.kind) {
+                .minimize => theme.palette.accent_confirm,
+                .exit => theme.palette.background,
+            };
+
             // TODO: deal with the action.
-            _ = zui.button.render(orchestrator, action.label, action_rectangle, theme, .{});
+            _ = zui.button.render(orchestrator, action.label, action_rectangle, theme, .{
+                .background_hovered_color = background_hovered_color,
+                .background_active_color = background_active_color,
+                .label_hovered_color = label_hovered_color,
+                .label_active_color = label_active_color,
+            });
         }
     }
 

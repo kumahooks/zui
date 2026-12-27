@@ -35,9 +35,13 @@ pub fn main() !void {
         .widget_spacing = constants.header_action_spacing,
     };
 
+    var content_background = theme.palette.background;
+    content_background.a = constants.content_background_alpha;
+
     while (!raylib.windowShouldClose()) {
         raylib.beginDrawing();
-        raylib.clearBackground(theme.palette.background);
+
+        raylib.clearBackground(content_background);
 
         // main window page.
         const page: raylib.Rectangle = .{
@@ -53,7 +57,6 @@ pub fn main() !void {
         zui.header.render(&orchestrator, orchestrator.next_layout(&theme.layout), &header_theme, .{
             .title = constants.window_title,
             .minimize = true,
-            .maximize = true,
             .exit = true,
         });
         orchestrator.update_finish();
