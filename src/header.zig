@@ -83,6 +83,7 @@ pub fn render(orchestrator: *zui.Orchestrator, rectangle: raylib.Rectangle, them
     for (actions) |action| {
         if (action.enabled) {
             const action_rectangle: raylib.Rectangle = orchestrator.next_layout(&theme.layout);
+            // TODO: deal with the action.
             _ = zui.button.render(orchestrator, action.label, action_rectangle, theme, .{});
         }
     }

@@ -29,7 +29,7 @@ pub fn render(text: [:0]const u8, rectangle: raylib.Rectangle, theme: *const zui
 
     const font_size: f32 = options.font_size orelse theme.typography.size;
     const font_spacing: f32 = options.font_spacing orelse theme.typography.spacing;
-    const text_color: raylib.Color = options.color orelse theme.palette.text;
+    const color: raylib.Color = options.color orelse theme.palette.text;
 
     std.debug.assert(std.math.isFinite(font_size));
     std.debug.assert(font_size > 0);
@@ -37,13 +37,13 @@ pub fn render(text: [:0]const u8, rectangle: raylib.Rectangle, theme: *const zui
     std.debug.assert(font_spacing >= 0);
 
     // TODO: `raylib.measureTextEx` could become expensive eventually, probably needs to be improved at some point.
-    const text_size: raylib.Vector2 = raylib.measureTextEx(theme.typography.font, text, font_size, font_spacing);
-    const text_x: f32 = switch (options.alignment) {
+    const size: raylib.Vector2 = raylib.measureTextEx(theme.typography.font, text, font_size, font_spacing);
+    const x: f32 = switch (options.alignment) {
         .left => rectangle.x,
-        .center => rectangle.x + (rectangle.width - text_size.x) / 2,
-        .right => rectangle.x + rectangle.width - text_size.x,
+        .center => rectangle.x + @max((rectangle.width - size.x) / 2, 0),
+        .right => rectangle.x + @max(rectangle.width - size.x, 0),
     };
-    const text_y: f32 = rectangle.y + (rectangle.height - text_size.y) / 2;
+    const y: f32 = rectangle.y + @max((rectangle.height - size.y) / 2, 0);
 
-    raylib.drawTextEx(theme.typography.font, text, .{ .x = text_x, .y = text_y }, font_size, font_spacing, text_color);
+    raylib.drawTextEx(theme.typography.font, text, .{ .x = x, .y = y }, font_size, font_spacing, color);
 }
