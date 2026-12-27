@@ -39,9 +39,10 @@ pub const Palette = struct {
     surface_active: raylib.Color,
 
     text_primary: raylib.Color,
+    text_strong: raylib.Color,
     accent_link: raylib.Color,
-    accent_confirm: raylib.Color,
-    accent_danger: raylib.Color,
+    accent_error: raylib.Color,
+    accent_error_active: raylib.Color,
 };
 
 const default_palette: Palette = .{
@@ -51,9 +52,10 @@ const default_palette: Palette = .{
     .surface_active = .{ .r = 30, .g = 30, .b = 30, .a = 255 },
 
     .text_primary = .{ .r = 206, .g = 199, .b = 178, .a = 255 },
+    .text_strong = .{ .r = 255, .g = 255, .b = 255, .a = 255 },
     .accent_link = .{ .r = 166, .g = 94, .b = 110, .a = 255 },
-    .accent_confirm = .{ .r = 178, .g = 92, .b = 131, .a = 255 },
-    .accent_danger = .{ .r = 255, .g = 107, .b = 107, .a = 255 },
+    .accent_error = .{ .r = 138, .g = 45, .b = 56, .a = 255 },
+    .accent_error_active = .{ .r = 162, .g = 54, .b = 66, .a = 255 },
 };
 
 pub const Theme = struct {

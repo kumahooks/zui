@@ -6,25 +6,27 @@ const raylib = @import("raylib");
 const zui = @import("zui");
 
 const constants = @import("constants.zig");
+const font = @import("font.zig");
+const strings = @import("strings.zig");
 
 pub fn main() !void {
     raylib.setConfigFlags(constants.raylib_config_flags);
     raylib.setTargetFPS(constants.raylib_target_fps);
 
-    raylib.initWindow(constants.window_width, constants.window_height, constants.window_title);
+    raylib.initWindow(constants.window_width, constants.window_height, strings.window_title);
     defer raylib.closeWindow();
 
-    // Loads the embedded font and, if it fails, falls back to raylib's default font.
-    const font = raylib.loadFontFromMemory(".ttf", constants.font_embed, constants.font_size, null) catch |err| font: {
+    // loads the embedded font and, if it fails, falls back to raylib's default font.
+    const loaded_font = font.load() catch |err| loaded: {
         std.log.warn("[merylmoe:main] embedded font load failed: {s}, falling back to the default font", .{@errorName(err)});
-        break :font try raylib.getFontDefault();
+        break :loaded try raylib.getFontDefault();
     };
-    defer raylib.unloadFont(font);
-    std.debug.assert(font.texture.id != 0);
-    std.debug.assert(font.baseSize > 0);
+    defer raylib.unloadFont(loaded_font);
+    std.debug.assert(loaded_font.texture.id != 0);
+    std.debug.assert(loaded_font.baseSize > 0);
 
     var orchestrator: zui.Orchestrator = .{};
-    const theme: zui.theme.Theme = zui.theme.default(font);
+    const theme: zui.theme.Theme = zui.theme.default(loaded_font);
 
     var header_theme: zui.theme.Theme = theme;
     header_theme.layout = .{
@@ -55,9 +57,9 @@ pub fn main() !void {
         // main window header.
         orchestrator.declare_layout_row(&.{.{ .fill = 1 }}, constants.header_height);
         zui.header.render(&orchestrator, orchestrator.next_layout(&theme.layout), &header_theme, .{
-            .title = constants.window_title,
-            .minimize = true,
-            .exit = true,
+            .title = strings.window_title,
+            .minimize_label = strings.minimize_label,
+            .exit_label = strings.exit_label,
         });
         orchestrator.update_finish();
 

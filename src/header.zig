@@ -10,8 +10,8 @@ pub const Options = struct {
     left_padding: ?f32 = null,
     title_color: ?raylib.Color = null,
 
-    minimize: bool = false,
-    exit: bool = false,
+    minimize_label: ?[:0]const u8 = null,
+    exit_label: ?[:0]const u8 = null,
 
     background_color: ?raylib.Color = null,
 };
@@ -23,8 +23,7 @@ const ActionKind = enum {
 
 const Action = struct {
     kind: ActionKind,
-    label: [:0]const u8,
-    enabled: bool,
+    label: ?[:0]const u8,
 };
 
 const defaults = struct {
@@ -39,27 +38,39 @@ pub fn render(orchestrator: *zui.Orchestrator, rectangle: raylib.Rectangle, them
     std.debug.assert(std.math.isFinite(rectangle.width));
     std.debug.assert(rectangle.width >= 0);
     std.debug.assert(std.math.isFinite(rectangle.height));
-    std.debug.assert(rectangle.height > 0);
+    std.debug.assert(rectangle.height >= 1);
 
     const background_color: raylib.Color = options.background_color orelse theme.palette.surface;
     raylib.drawRectangleRec(rectangle, background_color);
+
+    const divider_rectangle: raylib.Rectangle = .{
+        .x = rectangle.x,
+        .y = rectangle.y + rectangle.height - 1,
+        .width = rectangle.width,
+        .height = 1,
+    };
+    std.debug.assert(std.math.isFinite(divider_rectangle.y));
+    std.debug.assert(divider_rectangle.y >= 0);
+    defer raylib.drawRectangleRec(divider_rectangle, theme.palette.background);
 
     const left_padding: f32 = options.left_padding orelse defaults.left_padding;
     std.debug.assert(std.math.isFinite(left_padding));
     std.debug.assert(left_padding >= 0);
 
     const actions = [_]Action{
-        .{ .kind = .minimize, .label = "-", .enabled = options.minimize },
-        .{ .kind = .exit, .label = "X", .enabled = options.exit },
+        .{ .kind = .minimize, .label = options.minimize_label },
+        .{ .kind = .exit, .label = options.exit_label },
     };
 
     var enabled_action_count: u8 = 0;
     for (actions) |action| {
-        if (action.enabled) {
+        if (action.label) |label| {
+            std.debug.assert(label.len > 0);
             enabled_action_count += 1;
         }
     }
 
+    // exit early if there's nothing to draw.
     if (options.title == null and enabled_action_count == 0) return;
 
     // title (empty or not) + quantity of actions enabled.
@@ -82,38 +93,31 @@ pub fn render(orchestrator: *zui.Orchestrator, rectangle: raylib.Rectangle, them
     const title_rectangle: raylib.Rectangle = orchestrator.next_layout(&theme.layout);
     if (options.title) |title| {
         zui.text.render(title, title_rectangle, theme, .{
-            .color = options.title_color orelse theme.palette.accent_confirm,
+            .color = options.title_color orelse theme.palette.accent_link,
             .alignment = .left,
         });
     }
 
     for (actions) |action| {
-        if (action.enabled) {
+        if (action.label) |label| {
             const action_rectangle: raylib.Rectangle = orchestrator.next_layout(&theme.layout);
             const background_hovered_color: raylib.Color = switch (action.kind) {
                 .minimize => theme.palette.surface_hover,
-                .exit => theme.palette.accent_danger,
+                .exit => theme.palette.accent_error,
             };
             const background_active_color: raylib.Color = switch (action.kind) {
                 .minimize => theme.palette.surface_active,
-                .exit => theme.palette.accent_danger,
-            };
-            const label_hovered_color: raylib.Color = switch (action.kind) {
-                .minimize => theme.palette.text_primary,
-                .exit => theme.palette.background,
-            };
-            const label_active_color: raylib.Color = switch (action.kind) {
-                .minimize => theme.palette.accent_confirm,
-                .exit => theme.palette.background,
+                .exit => theme.palette.accent_error_active,
             };
 
+            orchestrator.push_id(@tagName(action.kind));
             // TODO: deal with the action.
-            _ = zui.button.render(orchestrator, action.label, action_rectangle, theme, .{
+            _ = zui.button.render(orchestrator, label, action_rectangle, theme, .{
                 .background_hovered_color = background_hovered_color,
                 .background_active_color = background_active_color,
-                .label_hovered_color = label_hovered_color,
-                .label_active_color = label_active_color,
+                .visible_glyph_centering = true,
             });
+            orchestrator.pop_id();
         }
     }
 

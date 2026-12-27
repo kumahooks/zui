@@ -8,6 +8,7 @@ const zui = @import("root.zig");
 pub const Options = struct {
     font_size: ?f32 = null,
     font_spacing: ?f32 = null,
+    visible_glyph_centering: bool = false,
 
     background_color: ?raylib.Color = null,
     background_hovered_color: ?raylib.Color = null,
@@ -35,7 +36,7 @@ pub fn render(orchestrator: *zui.Orchestrator, label: [:0]const u8, rectangle: r
     const label_spacing: f32 = options.font_spacing orelse theme.typography.spacing;
     const label_color: raylib.Color = options.label_color orelse theme.palette.accent_link;
     const label_hovered_color: raylib.Color = options.label_hovered_color orelse theme.palette.text_primary;
-    const label_active_color: raylib.Color = options.label_active_color orelse theme.palette.accent_confirm;
+    const label_active_color: raylib.Color = options.label_active_color orelse theme.palette.text_strong;
 
     std.debug.assert(std.math.isFinite(label_size));
     std.debug.assert(label_size > 0);
@@ -81,6 +82,7 @@ pub fn render(orchestrator: *zui.Orchestrator, label: [:0]const u8, rectangle: r
         .alignment = options.label_alignment,
         .font_size = label_size,
         .font_spacing = label_spacing,
+        .visible_glyph_centering = options.visible_glyph_centering,
     });
 
     return result;
