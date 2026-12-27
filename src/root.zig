@@ -1,7 +1,7 @@
 //! The root module is zui's public surface and per-frame orchestrator.
 //!
 //! `Orchestrator` owns the only state that survives between frames:
-//!     - the mouse snapshot;
+//!     - the mouse snapshot and gestures;
 //!     - fixed-capacity layout and identity stacks;
 //!     - the ids owning hover and the current claim.
 //!
@@ -42,14 +42,6 @@ comptime {
     std.debug.assert(id_stack_capacity > 0);
 }
 
-/// Defines types of actions on widgets.
-pub const WidgetResult = struct {
-    /// A click action happened (raylib.isMouseButtonReleased).
-    clicked: bool = false,
-    /// A hold action happened (raylib.isMouseButtonDown).
-    held: bool = false,
-};
-
 /// The hover and claim ownership of one item.
 pub const ItemState = struct {
     /// The item owns the mouse pointer hovering over it.
@@ -78,6 +70,7 @@ pub const Orchestrator = struct {
         .pressed = false,
         .held = false,
         .released = false,
+        .moved = false,
     },
 
     /// Begins a frame, gathering input.
@@ -111,6 +104,7 @@ pub const Orchestrator = struct {
         if (self.mouse_state.held) return;
 
         self.claimed_item_id = id_none;
+        self.mouse_state.end_drag();
     }
 
     /// Updates hover and claimed ownership for the item occupying `rectangle`, and reports what the item now owns.
@@ -141,6 +135,10 @@ pub const Orchestrator = struct {
 
         // the area where the press happened claims the item under the pointer.
         if (self.mouse_state.pressed and is_mouse_pointer_inside) {
+            if (self.claimed_item_id != id) {
+                self.mouse_state.end_drag();
+            }
+
             self.claimed_item_id = id;
         }
 

@@ -7,13 +7,24 @@ const zui = @import("root.zig");
 
 pub const Options = struct {
     title: ?[:0]const u8 = null,
-    left_padding: ?f32 = null,
     title_color: ?raylib.Color = null,
+    left_padding: ?f32 = null,
 
     minimize_label: ?[:0]const u8 = null,
     exit_label: ?[:0]const u8 = null,
 
     background_color: ?raylib.Color = null,
+
+    draggable: bool = false,
+};
+
+pub const Result = struct {
+    /// The minimize action was clicked.
+    minimize_clicked: bool = false,
+    /// The exit action was clicked.
+    exit_clicked: bool = false,
+    /// The pointer position at press while the drag area is active and the mouse is held.
+    drag_start_position: ?raylib.Vector2 = null,
 };
 
 const ActionKind = enum {
@@ -30,7 +41,7 @@ const defaults = struct {
     const left_padding: f32 = 8;
 };
 
-pub fn render(orchestrator: *zui.Orchestrator, rectangle: raylib.Rectangle, theme: *const zui.theme.Theme, options: Options) void {
+pub fn render(orchestrator: *zui.Orchestrator, rectangle: raylib.Rectangle, theme: *const zui.theme.Theme, options: Options) Result {
     std.debug.assert(std.math.isFinite(rectangle.x));
     std.debug.assert(rectangle.x >= 0);
     std.debug.assert(std.math.isFinite(rectangle.y));
@@ -70,37 +81,48 @@ pub fn render(orchestrator: *zui.Orchestrator, rectangle: raylib.Rectangle, them
         }
     }
 
+    const has_content: bool = options.title != null or enabled_action_count > 0;
+    var result: Result = .{};
+
     // exit early if there's nothing to draw.
-    if (options.title == null and enabled_action_count == 0) return;
+    if (!has_content and !options.draggable) return result;
 
-    // title (empty or not) + quantity of actions enabled.
-    const slot_count: u8 = 1 + enabled_action_count;
-    var slot_widths: [1 + actions.len]zui.layout.SlotWidth = @splat(.default);
-    slot_widths[0] = .{ .fill = 1 }; // title slot.
-
-    const inner_rectangle: raylib.Rectangle = .{
-        .x = rectangle.x + left_padding,
-        .y = rectangle.y,
-        .width = @max(0, rectangle.width - left_padding),
-        .height = rectangle.height,
-    };
-
-    orchestrator.push_layout(inner_rectangle);
     orchestrator.push_id("header");
-    orchestrator.declare_layout_row(slot_widths[0..slot_count], inner_rectangle.height);
+    defer orchestrator.pop_id();
 
-    // with or without title, the fill space from the left must remain.
-    const title_rectangle: raylib.Rectangle = orchestrator.next_layout(&theme.layout);
-    if (options.title) |title| {
-        zui.text.render(title, title_rectangle, theme, .{
-            .color = options.title_color orelse theme.palette.accent_link,
-            .alignment = .left,
-        });
-    }
+    var first_action_x: ?f32 = null;
+    if (has_content) {
+        // title (empty or not) + quantity of actions enabled.
+        const slot_count: u8 = 1 + enabled_action_count;
+        var slot_widths: [1 + actions.len]zui.layout.SlotWidth = @splat(.default);
+        slot_widths[0] = .{ .fill = 1 }; // title slot.
 
-    for (actions) |action| {
-        if (action.label) |label| {
+        const inner_rectangle: raylib.Rectangle = .{
+            .x = rectangle.x + left_padding,
+            .y = rectangle.y,
+            .width = @max(0, rectangle.width - left_padding),
+            .height = rectangle.height,
+        };
+
+        orchestrator.push_layout(inner_rectangle);
+        defer orchestrator.pop_layout();
+        orchestrator.declare_layout_row(slot_widths[0..slot_count], inner_rectangle.height);
+
+        // with or without title, the fill space from the left must remain.
+        const title_rectangle: raylib.Rectangle = orchestrator.next_layout(&theme.layout);
+        if (options.title) |title| {
+            zui.text.render(title, title_rectangle, theme, .{
+                .color = options.title_color orelse theme.palette.accent_link,
+                .alignment = .left,
+            });
+        }
+
+        for (actions) |action| {
+            const label: [:0]const u8 = action.label orelse continue;
+
             const action_rectangle: raylib.Rectangle = orchestrator.next_layout(&theme.layout);
+            if (first_action_x == null) first_action_x = action_rectangle.x;
+
             const background_hovered_color: raylib.Color = switch (action.kind) {
                 .minimize => theme.palette.surface_hover,
                 .exit => theme.palette.accent_error,
@@ -111,18 +133,41 @@ pub fn render(orchestrator: *zui.Orchestrator, rectangle: raylib.Rectangle, them
             };
 
             orchestrator.push_id(@tagName(action.kind));
-            // TODO: deal with the action.
-            _ = zui.button.render(orchestrator, label, action_rectangle, theme, .{
+            defer orchestrator.pop_id();
+            const action_result: zui.button.Result = zui.button.render(orchestrator, label, action_rectangle, theme, .{
                 .background_hovered_color = background_hovered_color,
                 .background_active_color = background_active_color,
                 .visible_glyph_centering = true,
             });
-            orchestrator.pop_id();
+
+            switch (action.kind) {
+                .minimize => result.minimize_clicked = action_result.clicked,
+                .exit => result.exit_clicked = action_result.clicked,
+            }
         }
     }
 
-    orchestrator.pop_id();
-    orchestrator.pop_layout();
+    // TODO: this drag rectangle exists strictly because there is currently no way to identify overlapping items states
+    // in `Orchestrator.update_item`. this ownership problem needs to be solved eventually.
+    if (options.draggable) {
+        var drag_rectangle: raylib.Rectangle = rectangle;
+        if (first_action_x) |action_x| {
+            drag_rectangle.width = @min(rectangle.width, @max(0, action_x - rectangle.x));
+        }
+        std.debug.assert(std.math.isFinite(drag_rectangle.width));
+        std.debug.assert(drag_rectangle.width >= 0);
+        std.debug.assert(drag_rectangle.width <= rectangle.width);
+
+        const drag_id: zui.Id = orchestrator.get_id("drag");
+        const drag_item_state: zui.ItemState = orchestrator.update_item(drag_rectangle, drag_id);
+        if (drag_item_state.claimed) {
+            if (orchestrator.mouse_state.pressed) orchestrator.mouse_state.start_drag();
+
+            result.drag_start_position = orchestrator.mouse_state.dragging();
+        }
+    }
+
+    return result;
 }
 
 // TODO: implement tests

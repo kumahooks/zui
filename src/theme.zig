@@ -34,6 +34,7 @@ comptime {
 
 pub const Palette = struct {
     background: raylib.Color,
+    background_transparent: raylib.Color,
     surface: raylib.Color,
     surface_hover: raylib.Color,
     surface_active: raylib.Color,
@@ -47,6 +48,7 @@ pub const Palette = struct {
 
 const default_palette: Palette = .{
     .background = .{ .r = 0, .g = 0, .b = 0, .a = 255 },
+    .background_transparent = .{ .r = 0, .g = 0, .b = 0, .a = 220 },
     .surface = .{ .r = 13, .g = 13, .b = 13, .a = 255 },
     .surface_hover = .{ .r = 22, .g = 22, .b = 22, .a = 255 },
     .surface_active = .{ .r = 30, .g = 30, .b = 30, .a = 255 },

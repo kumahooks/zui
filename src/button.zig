@@ -20,7 +20,14 @@ pub const Options = struct {
     label_alignment: zui.text.Alignment = .center,
 };
 
-pub fn render(orchestrator: *zui.Orchestrator, label: [:0]const u8, rectangle: raylib.Rectangle, theme: *const zui.theme.Theme, options: Options) zui.WidgetResult {
+pub const Result = struct {
+    /// A click action happened (raylib.isMouseButtonReleased).
+    clicked: bool = false,
+    /// A hold action happened (raylib.isMouseButtonDown).
+    held: bool = false,
+};
+
+pub fn render(orchestrator: *zui.Orchestrator, label: [:0]const u8, rectangle: raylib.Rectangle, theme: *const zui.theme.Theme, options: Options) Result {
     std.debug.assert(theme.typography.font.texture.id != 0);
     std.debug.assert(theme.typography.font.baseSize > 0);
     std.debug.assert(std.math.isFinite(rectangle.x));
@@ -48,7 +55,7 @@ pub fn render(orchestrator: *zui.Orchestrator, label: [:0]const u8, rectangle: r
     const item_state: zui.ItemState = orchestrator.update_item(rectangle, id);
 
     // handles the mouse action.
-    var result: zui.WidgetResult = .{};
+    var result: Result = .{};
     if (item_state.claimed) {
         if (item_state.hovered) result.clicked = orchestrator.mouse_state.released;
 
