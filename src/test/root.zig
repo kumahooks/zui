@@ -432,3 +432,40 @@ test "Orchestrator.update_item press outside any area claims nothing" {
     orchestrator.update_finish();
     try std.testing.expectEqual(zui.id_none, orchestrator.claimed_item_id);
 }
+
+test "Orchestrator.next_layout resolves the next layout rectangle correctly" {
+    var orchestrator: zui.Orchestrator = .{};
+
+    const layout_defaults: zui.theme.Layout = .{
+        .widget_size = .{ .x = 32, .y = 32 },
+        .widget_spacing = 8,
+    };
+
+    try std.testing.expectEqual(0, orchestrator.layout_stack_length);
+    orchestrator.push_layout(.{
+        .x = 0,
+        .y = 0,
+        .width = 480,
+        .height = 300,
+    });
+    try std.testing.expectEqual(1, orchestrator.layout_stack_length);
+
+    const pushedLayout: *zui.layout.Layout = orchestrator.get_current_layout();
+    try std.testing.expectEqual(0, pushedLayout.slot_count);
+
+    orchestrator.declare_layout_row(&.{ .{ .exact = 100 }, .{ .fill = 1 } }, 32);
+    try std.testing.expectEqual(2, orchestrator.get_current_layout().slot_count);
+    try std.testing.expectEqual(32, orchestrator.get_current_layout().slot_height);
+
+    const first_rectangle: raylib.Rectangle = orchestrator.next_layout(&layout_defaults);
+    try std.testing.expectEqual(0, first_rectangle.x);
+    try std.testing.expectEqual(0, first_rectangle.y);
+    try std.testing.expectEqual(100, first_rectangle.width);
+    try std.testing.expectEqual(32, first_rectangle.height);
+
+    const second_rectangle: raylib.Rectangle = orchestrator.next_layout(&layout_defaults);
+    try std.testing.expectEqual(100 + layout_defaults.widget_spacing, second_rectangle.x);
+    try std.testing.expectEqual(0, second_rectangle.y);
+    try std.testing.expectEqual(380 - layout_defaults.widget_spacing, second_rectangle.width);
+    try std.testing.expectEqual(32, second_rectangle.height);
+}
