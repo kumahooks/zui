@@ -13,8 +13,8 @@ pub const raylib_config_flags: raylib.ConfigFlags = .{
 };
 pub const raylib_target_fps: i32 = 144;
 
-pub const window_width: i32 = 600;
-pub const window_height: i32 = 600;
+pub const window_width: i32 = 480;
+pub const window_height: i32 = 300;
 
 pub const header_height: f32 = 28;
 pub const header_action_width: f32 = 32;
