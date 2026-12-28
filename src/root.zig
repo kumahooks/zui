@@ -218,12 +218,12 @@ pub const Orchestrator = struct {
         return id_root_seed;
     }
 
-    /// Pushes a layout for `body_rectangle` and makes it the current one.
+    /// Pushes an empty layout for `body_rectangle` and makes it the current one.
     ///
-    /// The new layout starts with `.default` slot width and zero height. The next call for `next_layout` resolves it.
+    /// The next call for `next_layout` must have a `declare_layout_row` preceding it, as a row must exist before a rectangle is given.
     /// `body_rectangle` represents the current screen coordinates.
     ///
-    /// The layout stack is cleared by `update_finish`. Pushed layouts should be called between `update_start` and `update_finish`.
+    /// The layout stack is cleared by `update_finish`. Pushed layouts should be popped between `update_start` and `update_finish`.
     pub fn push_layout(self: *Self, body_rectangle: raylib.Rectangle) void {
         std.debug.assert(std.math.isFinite(body_rectangle.x));
         std.debug.assert(body_rectangle.x >= 0);
@@ -237,7 +237,6 @@ pub const Orchestrator = struct {
 
         var element: layout.Layout = .{};
         element.body_rectangle = body_rectangle;
-        element.declare_row(&[1]layout.SlotWidth{.default}, 0);
 
         self.layout_stack[self.layout_stack_length] = element;
         self.layout_stack_length += 1;
@@ -254,7 +253,7 @@ pub const Orchestrator = struct {
     ///
     /// When the current row ended, it starts a new row below the lowest row with `start_row`.
     ///
-    /// Always requires a layout pushed by `push_layout`.
+    /// Always requires a layout pushed by `push_layout`, and rows declared by `declare_layout_row`.
     pub fn next_layout(self: *Self, layout_defaults: *const theme.Layout) raylib.Rectangle {
         std.debug.assert(std.math.isFinite(layout_defaults.widget_size.x));
         std.debug.assert(layout_defaults.widget_size.x > 0);
