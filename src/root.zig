@@ -8,8 +8,8 @@
 //! Nothing is allocated. A frame is basically:
 //!     1. update_start(page)                       -> push_layout(page), mouse_state.update()
 //!         a. push_layout(body)                    -> nested body rectangle
-//!         b. declare_layout_row(widths, height)
-//!         c. next_layout(&theme.layout)           -> screen rectangle
+//!         b. declare_layout_row(widths, height, options)
+//!         c. next_layout()                        -> screen rectangle from the row snapshot
 //!         d. update_item(rectangle, id)           -> ItemState
 //!         e. pop_layout()
 //!     2. update_finish()                          -> asserts stacks are balanced and releases the claimed item
@@ -40,6 +40,7 @@ const layout_stack_capacity: u8 = 32;
 comptime {
     std.debug.assert(id_root_seed != id_none);
     std.debug.assert(id_stack_capacity > 0);
+    std.debug.assert(layout_stack_capacity > 0);
 }
 
 /// The hover and claim ownership of one item.
@@ -53,9 +54,12 @@ pub const ItemState = struct {
 pub const Orchestrator = struct {
     const Self = @This();
 
+    theme: theme.Theme,
+
     /// Layout scopes.
     layout_stack: [layout_stack_capacity]layout.Layout = @splat(.{}),
     layout_stack_length: u8 = 0,
+    layout_metrics: layout.Metrics,
 
     /// Widget identity scopes.
     id_stack: [id_stack_capacity]Id = @splat(id_none),
@@ -254,17 +258,18 @@ pub const Orchestrator = struct {
     /// When the current row ended, it starts a new row below the lowest row with `start_row`.
     ///
     /// Always requires a layout pushed by `push_layout`, and rows declared by `declare_layout_row`.
-    pub fn next_layout(self: *Self, layout_defaults: *const theme.Layout) raylib.Rectangle {
-        std.debug.assert(std.math.isFinite(layout_defaults.widget_size.x));
-        std.debug.assert(layout_defaults.widget_size.x > 0);
-        std.debug.assert(std.math.isFinite(layout_defaults.widget_size.y));
-        std.debug.assert(layout_defaults.widget_size.y > 0);
-        std.debug.assert(std.math.isFinite(layout_defaults.widget_spacing));
-        std.debug.assert(layout_defaults.widget_spacing >= 0);
-
+    pub fn next_layout(self: *Self) raylib.Rectangle {
         var current_layout: *layout.Layout = self.get_current_layout();
         std.debug.assert(current_layout.slot_count > 0);
         std.debug.assert(current_layout.slot_next <= current_layout.slot_count);
+
+        const layout_metrics: layout.Metrics = current_layout.metrics;
+        std.debug.assert(std.math.isFinite(layout_metrics.widget_width));
+        std.debug.assert(layout_metrics.widget_width > 0);
+        std.debug.assert(std.math.isFinite(layout_metrics.widget_height));
+        std.debug.assert(layout_metrics.widget_height > 0);
+        std.debug.assert(std.math.isFinite(layout_metrics.spacing));
+        std.debug.assert(layout_metrics.spacing >= 0);
 
         // if every slot in the row has been used, start a new row below the last one.
         if (current_layout.slot_next == current_layout.slot_count) {
@@ -284,7 +289,7 @@ pub const Orchestrator = struct {
                 switch (slot_width) {
                     .exact => |exact_width| total_fixed_width += exact_width,
                     .fill => |parts| total_fill_parts += parts,
-                    .default => total_fixed_width += layout_defaults.widget_size.x,
+                    .default => total_fixed_width += layout_metrics.widget_width,
                 }
             }
 
@@ -293,7 +298,7 @@ pub const Orchestrator = struct {
 
             const remaining_space: f32 = @max(
                 // total width - total fixed width of other slots - spacing between slots * (total slots-1).
-                current_layout.body_rectangle.width - total_fixed_width - layout_defaults.widget_spacing * (current_layout.slot_count - 1),
+                current_layout.body_rectangle.width - total_fixed_width - layout_metrics.spacing * (current_layout.slot_count - 1),
                 0,
             );
             std.debug.assert(std.math.isFinite(remaining_space));
@@ -309,25 +314,25 @@ pub const Orchestrator = struct {
         const width: f32 = switch (current_layout.slot_widths[current_layout.slot_next]) {
             .exact => |exact_width| exact_width,
             .fill => |parts| current_layout.fill_part_width.? * parts,
-            .default => layout_defaults.widget_size.x,
+            .default => layout_metrics.widget_width,
         };
         std.debug.assert(std.math.isFinite(width));
         std.debug.assert(width >= 0);
 
         rectangle_result.width = width;
 
-        // calculate the height of the new slot. it's either defined as `slot_height` or falls back to the layout defaults' `widget_size.y`.
-        const height: f32 = if (current_layout.slot_height == 0) layout_defaults.widget_size.y else current_layout.slot_height;
+        // calculate the height of the new slot. it's either defined as `slot_height` or falls back to the row's `widget_height`.
+        const height: f32 = if (current_layout.slot_height == 0) layout_metrics.widget_height else current_layout.slot_height;
         rectangle_result.height = height;
 
         // advance the `slot_next` index and `x` position based on the current one.
         current_layout.slot_next += 1;
-        current_layout.slot_position.x += width + layout_defaults.widget_spacing;
+        current_layout.slot_position.x += width + layout_metrics.spacing;
         current_layout.next_row_y = @max(
             // keep the lowest point from the earlier rows.
             current_layout.next_row_y,
             // bottom of this row plus the gap before the next row.
-            current_layout.slot_position.y + height + layout_defaults.widget_spacing,
+            current_layout.slot_position.y + height + layout_metrics.spacing,
         );
 
         return rectangle_result;
@@ -340,8 +345,9 @@ pub const Orchestrator = struct {
         return &self.layout_stack[self.layout_stack_length - 1];
     }
 
-    pub fn declare_layout_row(self: *Self, slot_widths: []const layout.SlotWidth, slot_height: f32) void {
-        return self.get_current_layout().declare_row(slot_widths, slot_height);
+    pub fn declare_layout_row(self: *Self, slot_widths: []const layout.SlotWidth, slot_height: f32, custom_layout_metrics: ?layout.Metrics) void {
+        const layout_metrics: layout.Metrics = custom_layout_metrics orelse self.layout_metrics;
+        return self.get_current_layout().declare_row(slot_widths, slot_height, layout_metrics);
     }
 
     pub fn content_rectangle(self: *Self) raylib.Rectangle {
@@ -349,65 +355,3 @@ pub const Orchestrator = struct {
         return self.layout_stack[self.layout_stack_length - 1].body_rectangle;
     }
 };
-
-test "Orchestrator.id_stack scopes correctly" {
-    var orchestrator: Orchestrator = .{};
-
-    try std.testing.expectEqual(0, orchestrator.id_stack_length);
-    try std.testing.expectEqual(id_root_seed, orchestrator.get_current_scope_id());
-
-    const owo_id: Id = orchestrator.get_id("owo");
-
-    orchestrator.push_id("owo");
-    try std.testing.expectEqual(1, orchestrator.id_stack_length);
-    try std.testing.expectEqual(owo_id, orchestrator.get_current_scope_id());
-    try std.testing.expect(owo_id != orchestrator.get_id("owo"));
-
-    const x_1: Id = orchestrator.get_id("x");
-    orchestrator.push_id("uwu");
-    const x_2: Id = orchestrator.get_id("x");
-    orchestrator.push_id("ovo");
-    try std.testing.expect(x_2 != orchestrator.get_id("x"));
-    orchestrator.pop_id();
-    try std.testing.expectEqual(x_2, orchestrator.get_id("x"));
-    orchestrator.pop_id();
-    try std.testing.expectEqual(x_1, orchestrator.get_id("x"));
-
-    orchestrator.pop_id();
-    try std.testing.expectEqual(0, orchestrator.id_stack_length);
-    try std.testing.expectEqual(owo_id, orchestrator.get_id("owo"));
-}
-
-test "Orchestrator scopes depend on parent id and label" {
-    var orchestrator: Orchestrator = .{};
-
-    // despite sharing the same label, under different parents, the ids are different.
-    orchestrator.push_id("owo");
-    orchestrator.push_id("lain");
-    var first_lain: Id = orchestrator.get_current_scope_id();
-    orchestrator.pop_id();
-    orchestrator.pop_id();
-
-    orchestrator.push_id("uwu");
-    orchestrator.push_id("lain");
-    var second_lain: Id = orchestrator.get_current_scope_id();
-    orchestrator.pop_id();
-    orchestrator.pop_id();
-
-    try std.testing.expect(first_lain != second_lain);
-    try std.testing.expectEqual(0, orchestrator.id_stack_length);
-
-    // now, with the same parent, the ids are the same.
-    orchestrator.push_id("owo");
-    orchestrator.push_id("lain");
-    first_lain = orchestrator.get_current_scope_id();
-    orchestrator.pop_id();
-
-    orchestrator.push_id("lain");
-    second_lain = orchestrator.get_current_scope_id();
-    orchestrator.pop_id();
-    orchestrator.pop_id();
-
-    try std.testing.expectEqual(first_lain, second_lain);
-    try std.testing.expectEqual(0, orchestrator.id_stack_length);
-}

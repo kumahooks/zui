@@ -3,20 +3,116 @@ const std = @import("std");
 const raylib = @import("raylib");
 const zui = @import("zui");
 
+fn test_metrics() zui.layout.Metrics {
+    return .{
+        .widget_width = 32,
+        .widget_height = 32,
+        .spacing = 8,
+    };
+}
+
+fn test_theme() zui.theme.Theme {
+    const test_font: raylib.Font = .{
+        .baseSize = 16,
+        .glyphCount = 0,
+        .glyphPadding = 0,
+        .texture = .{
+            .id = 1,
+            .width = 0,
+            .height = 0,
+            .mipmaps = 0,
+            .format = .uncompressed_grayscale,
+        },
+        .recs = null,
+        .glyphs = null,
+    };
+
+    return zui.theme.default(test_font);
+}
+
+fn test_orchestrator() zui.Orchestrator {
+    return .{
+        .layout_metrics = test_metrics(),
+        .theme = test_theme(),
+    };
+}
+
 fn push_test_layout(orchestrator: *zui.Orchestrator) void {
     std.debug.assert(orchestrator.layout_stack_length == 0);
     orchestrator.push_layout(.{ .x = 0, .y = 0, .width = 1, .height = 1 });
 }
 
+test "Orchestrator.id_stack scopes correctly" {
+    var orchestrator: zui.Orchestrator = test_orchestrator();
+
+    try std.testing.expectEqual(0, orchestrator.id_stack_length);
+
+    const owo_id: zui.Id = orchestrator.get_id("owo");
+    try std.testing.expectEqual(std.hash.Wyhash.hash(std.math.maxInt(zui.Id), "owo"), owo_id);
+
+    orchestrator.push_id("owo");
+    try std.testing.expectEqual(1, orchestrator.id_stack_length);
+    try std.testing.expectEqual(std.hash.Wyhash.hash(owo_id, "leaf"), orchestrator.get_id("leaf"));
+    try std.testing.expect(owo_id != orchestrator.get_id("owo"));
+
+    const x_1: zui.Id = orchestrator.get_id("x");
+    orchestrator.push_id("uwu");
+    const x_2: zui.Id = orchestrator.get_id("x");
+    orchestrator.push_id("ovo");
+    try std.testing.expect(x_2 != orchestrator.get_id("x"));
+    orchestrator.pop_id();
+    try std.testing.expectEqual(x_2, orchestrator.get_id("x"));
+    orchestrator.pop_id();
+    try std.testing.expectEqual(x_1, orchestrator.get_id("x"));
+
+    orchestrator.pop_id();
+    try std.testing.expectEqual(0, orchestrator.id_stack_length);
+    try std.testing.expectEqual(owo_id, orchestrator.get_id("owo"));
+}
+
+test "Orchestrator scopes depend on parent id and label" {
+    var orchestrator: zui.Orchestrator = test_orchestrator();
+
+    // despite sharing the same label, under different parents, the ids are different.
+    orchestrator.push_id("owo");
+    orchestrator.push_id("lain");
+    var first_lain: zui.Id = orchestrator.get_id("leaf");
+    orchestrator.pop_id();
+    orchestrator.pop_id();
+
+    orchestrator.push_id("uwu");
+    orchestrator.push_id("lain");
+    var second_lain: zui.Id = orchestrator.get_id("leaf");
+    orchestrator.pop_id();
+    orchestrator.pop_id();
+
+    try std.testing.expect(first_lain != second_lain);
+    try std.testing.expectEqual(0, orchestrator.id_stack_length);
+
+    // now, with the same parent, the ids are the same.
+    orchestrator.push_id("owo");
+    orchestrator.push_id("lain");
+    first_lain = orchestrator.get_id("leaf");
+    orchestrator.pop_id();
+
+    orchestrator.push_id("lain");
+    second_lain = orchestrator.get_id("leaf");
+    orchestrator.pop_id();
+    orchestrator.pop_id();
+
+    try std.testing.expectEqual(first_lain, second_lain);
+    try std.testing.expectEqual(0, orchestrator.id_stack_length);
+}
+
 test "Orchestrator.get_id derives different ids for different bytes" {
-    var orchestrator: zui.Orchestrator = .{};
+    var orchestrator: zui.Orchestrator = test_orchestrator();
 
     try std.testing.expect(orchestrator.get_id("alpha") != orchestrator.get_id("beta"));
     try std.testing.expect(orchestrator.get_id("") != zui.id_none);
 }
 
 test "Orchestrator.push_id fills the stack then Orchestrator.pop_id clears it" {
-    var orchestrator: zui.Orchestrator = .{};
+    var orchestrator: zui.Orchestrator = test_orchestrator();
     const capacity: u8 = @intCast(orchestrator.id_stack.len);
 
     while (orchestrator.id_stack_length < capacity) {
@@ -39,7 +135,7 @@ test "Orchestrator.push_id fills the stack then Orchestrator.pop_id clears it" {
 }
 
 test "Orchestrator.is_mouse_in" {
-    var orchestrator: zui.Orchestrator = .{};
+    var orchestrator: zui.Orchestrator = test_orchestrator();
     const rectangle: raylib.Rectangle = .{ .x = 10, .y = 10, .width = 10, .height = 10 };
 
     const cases = [_]struct {
@@ -77,7 +173,7 @@ test "Orchestrator.is_mouse_in" {
 }
 
 test "Orchestrator.update_item hover ownership" {
-    var orchestrator: zui.Orchestrator = .{};
+    var orchestrator: zui.Orchestrator = test_orchestrator();
 
     const id: zui.Id = orchestrator.get_id("owo");
     const rectangle: raylib.Rectangle = .{
@@ -111,7 +207,7 @@ test "Orchestrator.update_item hover ownership" {
 }
 
 test "Orchestrator.update_item press and hold lifecycle" {
-    var orchestrator: zui.Orchestrator = .{};
+    var orchestrator: zui.Orchestrator = test_orchestrator();
     orchestrator.mouse_state.position = .{ .x = 16, .y = 16 };
 
     const id: zui.Id = orchestrator.get_id("owo");
@@ -174,7 +270,7 @@ test "Orchestrator.update_item press and hold lifecycle" {
 }
 
 test "Orchestrator.update_item press outside claims nothing" {
-    var orchestrator: zui.Orchestrator = .{};
+    var orchestrator: zui.Orchestrator = test_orchestrator();
 
     const id: zui.Id = orchestrator.get_id("owo");
     const rectangle: raylib.Rectangle = .{
@@ -211,7 +307,7 @@ test "Orchestrator.update_item press outside claims nothing" {
 }
 
 test "Orchestrator.update_item state is properly owned by an item on hold" {
-    var orchestrator: zui.Orchestrator = .{};
+    var orchestrator: zui.Orchestrator = test_orchestrator();
     orchestrator.mouse_state.position = .{ .x = 61, .y = 61 };
 
     const id_first: zui.Id = orchestrator.get_id("owo");
@@ -266,7 +362,7 @@ test "Orchestrator.update_item state is properly owned by an item on hold" {
 }
 
 test "Orchestrator.update_item release over another item" {
-    var orchestrator: zui.Orchestrator = .{};
+    var orchestrator: zui.Orchestrator = test_orchestrator();
     orchestrator.mouse_state.position = .{ .x = 61, .y = 61 };
 
     const id_first: zui.Id = orchestrator.get_id("owo");
@@ -340,7 +436,7 @@ test "Orchestrator.update_item release over another item" {
 }
 
 test "Orchestrator.update_item hover transfers without an action" {
-    var orchestrator: zui.Orchestrator = .{};
+    var orchestrator: zui.Orchestrator = test_orchestrator();
 
     const id_first: zui.Id = orchestrator.get_id("owo");
     const rectangle_first: raylib.Rectangle = .{
@@ -389,7 +485,7 @@ test "Orchestrator.update_item hover transfers without an action" {
 }
 
 test "Orchestrator.update_item press outside any area claims nothing" {
-    var orchestrator: zui.Orchestrator = .{};
+    var orchestrator: zui.Orchestrator = test_orchestrator();
 
     const id: zui.Id = orchestrator.get_id("owo");
     const rectangle: raylib.Rectangle = .{
@@ -434,12 +530,7 @@ test "Orchestrator.update_item press outside any area claims nothing" {
 }
 
 test "Orchestrator.next_layout resolves the next layout rectangle correctly" {
-    var orchestrator: zui.Orchestrator = .{};
-
-    const layout_defaults: zui.theme.Layout = .{
-        .widget_size = .{ .x = 32, .y = 32 },
-        .widget_spacing = 8,
-    };
+    var orchestrator: zui.Orchestrator = test_orchestrator();
 
     try std.testing.expectEqual(0, orchestrator.layout_stack_length);
     orchestrator.push_layout(.{
@@ -453,19 +544,19 @@ test "Orchestrator.next_layout resolves the next layout rectangle correctly" {
     const pushedLayout: *zui.layout.Layout = orchestrator.get_current_layout();
     try std.testing.expectEqual(0, pushedLayout.slot_count);
 
-    orchestrator.declare_layout_row(&.{ .{ .exact = 100 }, .{ .fill = 1 } }, 32);
+    orchestrator.declare_layout_row(&.{ .{ .exact = 100 }, .{ .fill = 1 } }, 32, null);
     try std.testing.expectEqual(2, orchestrator.get_current_layout().slot_count);
     try std.testing.expectEqual(32, orchestrator.get_current_layout().slot_height);
 
-    const first_rectangle: raylib.Rectangle = orchestrator.next_layout(&layout_defaults);
+    const first_rectangle: raylib.Rectangle = orchestrator.next_layout();
     try std.testing.expectEqual(0, first_rectangle.x);
     try std.testing.expectEqual(0, first_rectangle.y);
     try std.testing.expectEqual(100, first_rectangle.width);
     try std.testing.expectEqual(32, first_rectangle.height);
 
-    const second_rectangle: raylib.Rectangle = orchestrator.next_layout(&layout_defaults);
-    try std.testing.expectEqual(100 + layout_defaults.widget_spacing, second_rectangle.x);
+    const second_rectangle: raylib.Rectangle = orchestrator.next_layout();
+    try std.testing.expectEqual(100 + test_metrics().spacing, second_rectangle.x);
     try std.testing.expectEqual(0, second_rectangle.y);
-    try std.testing.expectEqual(380 - layout_defaults.widget_spacing, second_rectangle.width);
+    try std.testing.expectEqual(380 - test_metrics().spacing, second_rectangle.width);
     try std.testing.expectEqual(32, second_rectangle.height);
 }

@@ -16,9 +16,7 @@ pub const Options = struct {
     alignment: Alignment = .left,
 };
 
-pub fn render(text: [:0]const u8, rectangle: raylib.Rectangle, theme: *const zui.theme.Theme, options: Options) void {
-    std.debug.assert(theme.typography.font.texture.id != 0);
-    std.debug.assert(theme.typography.font.baseSize > 0);
+pub fn render(orchestrator: *const zui.Orchestrator, text: [:0]const u8, rectangle: raylib.Rectangle, options: Options) void {
     std.debug.assert(std.math.isFinite(rectangle.x));
     std.debug.assert(rectangle.x >= 0);
     std.debug.assert(std.math.isFinite(rectangle.y));
@@ -28,9 +26,9 @@ pub fn render(text: [:0]const u8, rectangle: raylib.Rectangle, theme: *const zui
     std.debug.assert(std.math.isFinite(rectangle.height));
     std.debug.assert(rectangle.height >= 0);
 
-    const font_size: f32 = options.font_size orelse theme.typography.size;
-    const font_spacing: f32 = options.font_spacing orelse theme.typography.spacing;
-    const color: raylib.Color = options.color orelse theme.palette.text_primary;
+    const font_size: f32 = options.font_size orelse orchestrator.theme.typography.size;
+    const font_spacing: f32 = options.font_spacing orelse orchestrator.theme.typography.spacing;
+    const color: raylib.Color = options.color orelse orchestrator.theme.palette.text_primary;
 
     std.debug.assert(std.math.isFinite(font_size));
     std.debug.assert(font_size > 0);
@@ -38,7 +36,7 @@ pub fn render(text: [:0]const u8, rectangle: raylib.Rectangle, theme: *const zui
     std.debug.assert(font_spacing >= 0);
 
     // TODO: `raylib.measureTextEx` could become expensive eventually, probably needs to be improved at some point.
-    const size: raylib.Vector2 = raylib.measureTextEx(theme.typography.font, text, font_size, font_spacing);
+    const size: raylib.Vector2 = raylib.measureTextEx(orchestrator.theme.typography.font, text, font_size, font_spacing);
 
     var text_width: f32 = size.x;
     var visible_glyph_offset_x: f32 = 0;
@@ -47,7 +45,7 @@ pub fn render(text: [:0]const u8, rectangle: raylib.Rectangle, theme: *const zui
         std.debug.assert(codepoint_count >= 0);
 
         if (codepoint_count == 1) {
-            const font_scale: f32 = font_size / @as(f32, @floatFromInt(theme.typography.font.baseSize));
+            const font_scale: f32 = font_size / @as(f32, @floatFromInt(orchestrator.theme.typography.font.baseSize));
             std.debug.assert(std.math.isFinite(font_scale));
             std.debug.assert(font_scale > 0);
 
@@ -55,9 +53,9 @@ pub fn render(text: [:0]const u8, rectangle: raylib.Rectangle, theme: *const zui
             const codepoint: i32 = raylib.getCodepoint(text, &codepoint_size);
             std.debug.assert(codepoint_size > 0);
 
-            const glyph: raylib.GlyphInfo = raylib.getGlyphInfo(theme.typography.font, codepoint);
+            const glyph: raylib.GlyphInfo = raylib.getGlyphInfo(orchestrator.theme.typography.font, codepoint);
             if (glyph.value == codepoint) {
-                const glyph_rectangle: raylib.Rectangle = raylib.getGlyphAtlasRec(theme.typography.font, codepoint);
+                const glyph_rectangle: raylib.Rectangle = raylib.getGlyphAtlasRec(orchestrator.theme.typography.font, codepoint);
 
                 visible_glyph_offset_x = @as(f32, @floatFromInt(glyph.offsetX)) * font_scale;
                 text_width = glyph_rectangle.width * font_scale;
@@ -77,5 +75,5 @@ pub fn render(text: [:0]const u8, rectangle: raylib.Rectangle, theme: *const zui
     std.debug.assert(std.math.isFinite(draw_x));
     std.debug.assert(std.math.isFinite(draw_y));
 
-    raylib.drawTextEx(theme.typography.font, text, .{ .x = draw_x, .y = draw_y }, font_size, font_spacing, color);
+    raylib.drawTextEx(orchestrator.theme.typography.font, text, .{ .x = draw_x, .y = draw_y }, font_size, font_spacing, color);
 }

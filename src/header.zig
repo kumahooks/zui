@@ -10,6 +10,9 @@ pub const Options = struct {
     title_color: ?raylib.Color = null,
     left_padding: ?f32 = null,
 
+    action_width: ?f32 = null,
+    action_spacing: ?f32 = null,
+
     minimize_label: ?[:0]const u8 = null,
     exit_label: ?[:0]const u8 = null,
 
@@ -41,7 +44,7 @@ const defaults = struct {
     const left_padding: f32 = 8;
 };
 
-pub fn render(orchestrator: *zui.Orchestrator, rectangle: raylib.Rectangle, theme: *const zui.theme.Theme, options: Options) Result {
+pub fn render(orchestrator: *zui.Orchestrator, rectangle: raylib.Rectangle, options: Options) Result {
     std.debug.assert(std.math.isFinite(rectangle.x));
     std.debug.assert(rectangle.x >= 0);
     std.debug.assert(std.math.isFinite(rectangle.y));
@@ -51,6 +54,7 @@ pub fn render(orchestrator: *zui.Orchestrator, rectangle: raylib.Rectangle, them
     std.debug.assert(std.math.isFinite(rectangle.height));
     std.debug.assert(rectangle.height >= 1);
 
+    const theme: zui.theme.Theme = orchestrator.theme;
     const background_color: raylib.Color = options.background_color orelse theme.palette.surface;
     raylib.drawRectangleRec(rectangle, background_color);
 
@@ -106,12 +110,17 @@ pub fn render(orchestrator: *zui.Orchestrator, rectangle: raylib.Rectangle, them
 
         orchestrator.push_layout(inner_rectangle);
         defer orchestrator.pop_layout();
-        orchestrator.declare_layout_row(slot_widths[0..slot_count], inner_rectangle.height);
+
+        var action_metrics: zui.layout.Metrics = orchestrator.layout_metrics;
+        if (options.action_width) |action_width| action_metrics.widget_width = action_width;
+        if (options.action_spacing) |action_spacing| action_metrics.spacing = action_spacing;
+
+        orchestrator.declare_layout_row(slot_widths[0..slot_count], inner_rectangle.height, action_metrics);
 
         // with or without title, the fill space from the left must remain.
-        const title_rectangle: raylib.Rectangle = orchestrator.next_layout(&theme.layout);
+        const title_rectangle: raylib.Rectangle = orchestrator.next_layout();
         if (options.title) |title| {
-            zui.text.render(title, title_rectangle, theme, .{
+            zui.text.render(orchestrator, title, title_rectangle, .{
                 .color = options.title_color orelse theme.palette.accent_link,
                 .alignment = .left,
             });
@@ -120,7 +129,7 @@ pub fn render(orchestrator: *zui.Orchestrator, rectangle: raylib.Rectangle, them
         for (actions) |action| {
             const label: [:0]const u8 = action.label orelse continue;
 
-            const action_rectangle: raylib.Rectangle = orchestrator.next_layout(&theme.layout);
+            const action_rectangle: raylib.Rectangle = orchestrator.next_layout();
             if (first_action_x == null) first_action_x = action_rectangle.x;
 
             const background_hovered_color: raylib.Color = switch (action.kind) {
@@ -134,7 +143,7 @@ pub fn render(orchestrator: *zui.Orchestrator, rectangle: raylib.Rectangle, them
 
             orchestrator.push_id(@tagName(action.kind));
             defer orchestrator.pop_id();
-            const action_result: zui.button.Result = zui.button.render(orchestrator, label, action_rectangle, theme, .{
+            const action_result: zui.button.Result = zui.button.render(orchestrator, label, action_rectangle, .{
                 .background_hovered_color = background_hovered_color,
                 .background_active_color = background_active_color,
                 .visible_glyph_centering = true,
