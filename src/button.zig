@@ -27,9 +27,7 @@ pub const Result = struct {
     held: bool = false,
 };
 
-pub fn render(orchestrator: *zui.Orchestrator, label: [:0]const u8, rectangle: raylib.Rectangle, theme: *const zui.theme.Theme, options: Options) Result {
-    std.debug.assert(theme.typography.font.texture.id != 0);
-    std.debug.assert(theme.typography.font.baseSize > 0);
+pub fn render(orchestrator: *zui.Orchestrator, label: [:0]const u8, rectangle: raylib.Rectangle, options: Options) Result {
     std.debug.assert(std.math.isFinite(rectangle.x));
     std.debug.assert(rectangle.x >= 0);
     std.debug.assert(std.math.isFinite(rectangle.y));
@@ -39,11 +37,11 @@ pub fn render(orchestrator: *zui.Orchestrator, label: [:0]const u8, rectangle: r
     std.debug.assert(std.math.isFinite(rectangle.height));
     std.debug.assert(rectangle.height >= 0);
 
-    const label_size: f32 = options.font_size orelse theme.typography.size;
-    const label_spacing: f32 = options.font_spacing orelse theme.typography.spacing;
-    const label_color: raylib.Color = options.label_color orelse theme.palette.accent_link;
-    const label_hovered_color: raylib.Color = options.label_hovered_color orelse theme.palette.text_primary;
-    const label_active_color: raylib.Color = options.label_active_color orelse theme.palette.text_strong;
+    const label_size: f32 = options.font_size orelse orchestrator.theme.typography.size;
+    const label_spacing: f32 = options.font_spacing orelse orchestrator.theme.typography.spacing;
+    const label_color: raylib.Color = options.label_color orelse orchestrator.theme.palette.accent_link;
+    const label_hovered_color: raylib.Color = options.label_hovered_color orelse orchestrator.theme.palette.text_primary;
+    const label_active_color: raylib.Color = options.label_active_color orelse orchestrator.theme.palette.text_strong;
 
     std.debug.assert(std.math.isFinite(label_size));
     std.debug.assert(label_size > 0);
@@ -84,7 +82,7 @@ pub fn render(orchestrator: *zui.Orchestrator, label: [:0]const u8, rectangle: r
             color = label_hovered_color;
         }
     }
-    zui.text.render(label, rectangle, theme, .{
+    zui.text.render(orchestrator, label, rectangle, .{
         .color = color,
         .alignment = options.label_alignment,
         .font_size = label_size,

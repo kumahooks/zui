@@ -1,5 +1,4 @@
-//! The theme module defines zui's appearance model. Typography, layout defaults, and the color palette are defined here
-//! and bundled into a `Theme` struct.
+//! The theme module defines zui's appearance model. Typography and the color palette are defined here into a `Theme` struct.
 const std = @import("std");
 
 const raylib = @import("raylib");
@@ -14,22 +13,6 @@ const default_typography_spacing: f32 = 1;
 
 comptime {
     std.debug.assert(default_typography_spacing >= 0);
-}
-
-pub const Layout = struct {
-    widget_size: raylib.Vector2,
-    widget_spacing: f32,
-};
-
-const default_layout: Layout = .{
-    .widget_size = .{ .x = 160, .y = 28 },
-    .widget_spacing = 8,
-};
-
-comptime {
-    std.debug.assert(default_layout.widget_size.x > 0);
-    std.debug.assert(default_layout.widget_size.y > 0);
-    std.debug.assert(default_layout.widget_spacing >= 0);
 }
 
 pub const Palette = struct {
@@ -62,7 +45,6 @@ const default_palette: Palette = .{
 
 pub const Theme = struct {
     typography: Typography,
-    layout: Layout,
     palette: Palette,
 };
 
@@ -76,7 +58,6 @@ pub fn default(font: raylib.Font) Theme {
             .size = @floatFromInt(font.baseSize),
             .spacing = default_typography_spacing,
         },
-        .layout = default_layout,
         .palette = default_palette,
     };
 }
