@@ -158,6 +158,7 @@ pub fn render(orchestrator: *zui.Orchestrator, rectangle: raylib.Rectangle, opti
 
     // TODO: this drag rectangle exists strictly because there is currently no way to identify overlapping items states
     // in `Orchestrator.update_item`. this ownership problem needs to be solved eventually.
+    // TODO: this drag position is, in fact, terrible. it feels unnatural in both unix and windows...
     if (options.draggable) {
         var drag_rectangle: raylib.Rectangle = rectangle;
         if (first_action_x) |action_x| {
