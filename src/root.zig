@@ -1,7 +1,7 @@
 //! The root module is zui's public surface and per-frame orchestrator.
 //!
 //! `Orchestrator` owns the only state that survives between frames:
-//!     - the mouse snapshot and gestures;
+//!     - the mouse snapshot;
 //!     - fixed-capacity layout and identity stacks;
 //!     - the ids owning hover and the current claim/focus.
 //!
@@ -90,7 +90,6 @@ pub const Orchestrator = struct {
         .pressed = false,
         .held = false,
         .released = false,
-        .moved = false,
     },
 
     /// Begins a frame, gathering input.
@@ -145,8 +144,6 @@ pub const Orchestrator = struct {
         if (!self.claimed_item_hold_active) {
             self.claimed_item_id = id_none;
         }
-
-        self.mouse_state.end_drag();
     }
 
     /// Updates hover and claimed/focus ownership for the item occupying `rectangle`, and reports what the item now owns.
@@ -184,9 +181,7 @@ pub const Orchestrator = struct {
 
         // the area where the press happened claims the item under the pointer.
         if (self.mouse_state.pressed and is_mouse_pointer_inside) {
-            // drops the previous claim's drag before taking ownership of this new item.
             if (self.claimed_item_id != id) {
-                self.mouse_state.end_drag();
                 self.claimed_item_hold_active = false;
             }
 

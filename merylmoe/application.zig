@@ -50,10 +50,9 @@ pub const Application = struct {
                 .exit_label = strings.exit_label,
                 .action_width = constants.header_action_width,
                 .action_spacing = constants.header_action_spacing,
-                .draggable = true,
             });
 
-            self.window.resolve_header_result(header_result, &self.orchestrator.mouse_state);
+            self.window.resolve_header_result(header_result);
         }
 
         // login inputs and button.
