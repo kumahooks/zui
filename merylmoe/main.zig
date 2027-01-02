@@ -15,6 +15,21 @@ pub fn main() !void {
     raylib.initWindow(constants.window_width, constants.window_height, strings.window_title);
     defer raylib.closeWindow();
 
+    // the window framebuffer is transparent, so the alpha channel needs separate blend factors.
+    // references:
+    // - https://github.com/raysan5/raylib/issues/1121
+    // - https://github.com/raysan5/raylib/pull/2717
+    // - https://github.com/raysan5/raylib/pull/2741
+    raylib.gl.rlSetBlendFactorsSeparate(
+        raylib.gl.rl_src_alpha,
+        raylib.gl.rl_one_minus_src_alpha,
+        raylib.gl.rl_one,
+        raylib.gl.rl_one_minus_src_alpha,
+        raylib.gl.rl_func_add,
+        raylib.gl.rl_func_add,
+    );
+    raylib.gl.rlSetBlendMode(@backingInt(raylib.gl.rlBlendMode.rl_blend_custom_separate));
+
     // loads the embedded font and, if it fails, falls back to raylib's default font.
     const loaded_font = font.load() catch |err| loaded: {
         std.log.warn("[merylmoe:main] embedded font load failed: {s}, falling back to the default font", .{@errorName(err)});
