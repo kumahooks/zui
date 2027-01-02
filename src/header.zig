@@ -136,7 +136,8 @@ pub fn render(orchestrator: *zui.Orchestrator, rectangle: raylib.Rectangle, opti
 
         orchestrator.push_id(@tagName(action.kind));
         defer orchestrator.pop_id();
-        const action_result: zui.button.Result = zui.button.render(orchestrator, label, action_rectangle, .{
+        const action_result: zui.button.Result = zui.button.render(orchestrator, action_rectangle, .{
+            .label = label,
             .background_hovered_color = background_hovered_color,
             .background_active_color = background_active_color,
             .label_hovered_color = theme.palette.text_primary,

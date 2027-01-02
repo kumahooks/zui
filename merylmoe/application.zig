@@ -88,7 +88,8 @@ pub const Application = struct {
 
             self.orchestrator.declare_layout_row(&.{.{ .fill = 1 }}, constants.login_button_height, null);
             const login_button_rectangle: raylib.Rectangle = self.orchestrator.next_layout();
-            const login_button_result: zui.button.Result = zui.button.render(&self.orchestrator, strings.login_label, login_button_rectangle, .{
+            const login_button_result: zui.button.Result = zui.button.render(&self.orchestrator, login_button_rectangle, .{
+                .label = strings.login_label,
                 .underline_color = self.orchestrator.theme.palette.accent_link,
             });
             _ = login_button_result; // autofix

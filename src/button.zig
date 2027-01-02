@@ -6,6 +6,8 @@ const raylib = @import("raylib");
 const zui = @import("root.zig");
 
 pub const Options = struct {
+    label: [:0]const u8,
+
     font_size: ?f32 = null,
     font_spacing: ?f32 = null,
     visible_glyph_centering: bool = false,
@@ -28,7 +30,7 @@ pub const Result = struct {
     held: bool = false,
 };
 
-pub fn render(orchestrator: *zui.Orchestrator, label: [:0]const u8, rectangle: raylib.Rectangle, options: Options) Result {
+pub fn render(orchestrator: *zui.Orchestrator, rectangle: raylib.Rectangle, options: Options) Result {
     std.debug.assert(std.math.isFinite(rectangle.x));
     std.debug.assert(rectangle.x >= 0);
     std.debug.assert(std.math.isFinite(rectangle.y));
@@ -48,7 +50,7 @@ pub fn render(orchestrator: *zui.Orchestrator, label: [:0]const u8, rectangle: r
     const label_hovered_color: raylib.Color = options.label_hovered_color orelse label_color;
     const label_active_color: raylib.Color = options.label_active_color orelse orchestrator.theme.palette.accent_link_active;
 
-    const id: zui.Id = orchestrator.get_id(label);
+    const id: zui.Id = orchestrator.get_id(options.label);
     const item_state: zui.ItemState = orchestrator.update_item(rectangle, id, .{});
 
     if (item_state.hovered) {
@@ -85,7 +87,7 @@ pub fn render(orchestrator: *zui.Orchestrator, label: [:0]const u8, rectangle: r
             color = label_hovered_color;
         }
     }
-    zui.text.render(orchestrator, label, rectangle, .{
+    zui.text.render(orchestrator, options.label, rectangle, .{
         .color = color,
         .alignment = options.label_alignment,
         .font_size = label_font_size,
@@ -96,7 +98,7 @@ pub fn render(orchestrator: *zui.Orchestrator, label: [:0]const u8, rectangle: r
     if (item_state.hovered) {
         // if hovered and the option is enabled, draw the underline below the button's label, slightly offset to the right.
         if (options.underline_color) |underline_color| {
-            const label_size: raylib.Vector2 = raylib.measureTextEx(orchestrator.theme.typography.font, label, label_font_size, label_font_spacing);
+            const label_size: raylib.Vector2 = raylib.measureTextEx(orchestrator.theme.typography.font, options.label, label_font_size, label_font_spacing);
             const underline_x: f32 = switch (options.label_alignment) {
                 .left => rectangle.x,
                 .center => rectangle.x + @max((rectangle.width - label_size.x) / 2, 0),
