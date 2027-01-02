@@ -55,6 +55,7 @@ fn collect_codepoints() CodepointSet {
 
     var result: CodepointSet = .{ .values = @splat(0), .count = 0 };
 
+    // fills result with a ASCII codepoint range from 32..126.
     var input_index: u16 = 0;
     while (input_index < input_codepoint_count) : (input_index += 1) {
         const codepoint_value: i32 = input_codepoint_min + @as(i32, @intCast(input_index));
@@ -65,6 +66,7 @@ fn collect_codepoints() CodepointSet {
         result.count += 1;
     }
 
+    // appends result with every additional glyph referenced by the application, skipping duplicates.
     for (strings.all) |string| {
         const view = std.unicode.Utf8View.init(string) catch @compileError("invalid UTF-8 in strings.all");
 

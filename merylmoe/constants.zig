@@ -20,6 +20,10 @@ pub const header_height: f32 = 28;
 pub const header_action_width: f32 = 32;
 pub const header_action_spacing: f32 = 0;
 
+pub const login_input_width: f32 = 180;
+pub const login_input_height: f32 = 23;
+pub const login_button_height: f32 = 28;
+
 comptime {
     std.debug.assert(raylib_target_fps > 0);
 
@@ -30,4 +34,9 @@ comptime {
 
     std.debug.assert(header_action_width > 0);
     std.debug.assert(header_action_spacing >= 0);
+
+    std.debug.assert(login_input_width > 0);
+    std.debug.assert(login_input_width <= @as(f32, @floatFromInt(window_width)));
+    std.debug.assert(login_input_height > 0);
+    std.debug.assert(login_button_height > 0);
 }

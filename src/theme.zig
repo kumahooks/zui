@@ -23,22 +23,26 @@ pub const Palette = struct {
     surface_active: raylib.Color,
 
     text_primary: raylib.Color,
+    text_muted: raylib.Color,
     text_strong: raylib.Color,
     accent_link: raylib.Color,
+    accent_link_active: raylib.Color,
     accent_error: raylib.Color,
     accent_error_active: raylib.Color,
 };
 
 const default_palette: Palette = .{
     .background = .{ .r = 0, .g = 0, .b = 0, .a = 255 },
-    .background_transparent = .{ .r = 0, .g = 0, .b = 0, .a = 220 },
+    .background_transparent = .{ .r = 0, .g = 0, .b = 0, .a = 248 },
     .surface = .{ .r = 13, .g = 13, .b = 13, .a = 255 },
-    .surface_hover = .{ .r = 22, .g = 22, .b = 22, .a = 255 },
-    .surface_active = .{ .r = 30, .g = 30, .b = 30, .a = 255 },
+    .surface_hover = .{ .r = 30, .g = 30, .b = 30, .a = 255 },
+    .surface_active = .{ .r = 41, .g = 41, .b = 41, .a = 255 },
 
     .text_primary = .{ .r = 206, .g = 199, .b = 178, .a = 255 },
+    .text_muted = .{ .r = 96, .g = 96, .b = 96, .a = 255 },
     .text_strong = .{ .r = 255, .g = 255, .b = 255, .a = 255 },
     .accent_link = .{ .r = 166, .g = 94, .b = 110, .a = 255 },
+    .accent_link_active = .{ .r = 166, .g = 94, .b = 110, .a = 255 },
     .accent_error = .{ .r = 138, .g = 45, .b = 56, .a = 255 },
     .accent_error_active = .{ .r = 162, .g = 54, .b = 66, .a = 255 },
 };

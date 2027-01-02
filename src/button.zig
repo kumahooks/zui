@@ -18,6 +18,7 @@ pub const Options = struct {
     label_hovered_color: ?raylib.Color = null,
     label_active_color: ?raylib.Color = null,
     label_alignment: zui.text.Alignment = .center,
+    underline_color: ?raylib.Color = null,
 };
 
 pub const Result = struct {
@@ -37,20 +38,22 @@ pub fn render(orchestrator: *zui.Orchestrator, label: [:0]const u8, rectangle: r
     std.debug.assert(std.math.isFinite(rectangle.height));
     std.debug.assert(rectangle.height >= 0);
 
-    const label_size: f32 = options.font_size orelse orchestrator.theme.typography.size;
-    const label_spacing: f32 = options.font_spacing orelse orchestrator.theme.typography.spacing;
+    const label_font_size: f32 = options.font_size orelse orchestrator.theme.typography.size;
+    std.debug.assert(std.math.isFinite(label_font_size));
+    std.debug.assert(label_font_size > 0);
+    const label_font_spacing: f32 = options.font_spacing orelse orchestrator.theme.typography.spacing;
+    std.debug.assert(std.math.isFinite(label_font_spacing));
+    std.debug.assert(label_font_spacing >= 0);
     const label_color: raylib.Color = options.label_color orelse orchestrator.theme.palette.accent_link;
-    const label_hovered_color: raylib.Color = options.label_hovered_color orelse orchestrator.theme.palette.text_primary;
-    const label_active_color: raylib.Color = options.label_active_color orelse orchestrator.theme.palette.text_strong;
-
-    std.debug.assert(std.math.isFinite(label_size));
-    std.debug.assert(label_size > 0);
-    std.debug.assert(std.math.isFinite(label_spacing));
-    std.debug.assert(label_spacing >= 0);
+    const label_hovered_color: raylib.Color = options.label_hovered_color orelse label_color;
+    const label_active_color: raylib.Color = options.label_active_color orelse orchestrator.theme.palette.accent_link_active;
 
     const id: zui.Id = orchestrator.get_id(label);
-    // updates the hovered and claimed status based on mouse position and the button's slot area.
-    const item_state: zui.ItemState = orchestrator.update_item(rectangle, id);
+    const item_state: zui.ItemState = orchestrator.update_item(rectangle, id, .{});
+
+    if (item_state.hovered) {
+        orchestrator.request_cursor(.pointing_hand);
+    }
 
     // handles the mouse action.
     var result: Result = .{};
@@ -85,10 +88,34 @@ pub fn render(orchestrator: *zui.Orchestrator, label: [:0]const u8, rectangle: r
     zui.text.render(orchestrator, label, rectangle, .{
         .color = color,
         .alignment = options.label_alignment,
-        .font_size = label_size,
-        .font_spacing = label_spacing,
+        .font_size = label_font_size,
+        .font_spacing = label_font_spacing,
         .visible_glyph_centering = options.visible_glyph_centering,
     });
+
+    if (item_state.hovered) {
+        // if hovered and the option is enabled, draw the underline below the button's label, slightly offset to the right.
+        if (options.underline_color) |underline_color| {
+            const label_size: raylib.Vector2 = raylib.measureTextEx(orchestrator.theme.typography.font, label, label_font_size, label_font_spacing);
+            const underline_x: f32 = switch (options.label_alignment) {
+                .left => rectangle.x,
+                .center => rectangle.x + @max((rectangle.width - label_size.x) / 2, 0),
+                .right => rectangle.x + @max(rectangle.width - label_size.x, 0),
+            };
+
+            const label_y: f32 = rectangle.y + @max((rectangle.height - label_size.y) / 2, 0);
+            const underline_y: f32 = @round(label_y + label_size.y) + 1;
+
+            const underline_start_x: f32 = @round(underline_x) + 4;
+            const underline_end_x: f32 = @round(underline_x + label_size.x) + 4;
+
+            raylib.drawLineV(
+                .{ .x = underline_start_x, .y = underline_y },
+                .{ .x = underline_end_x, .y = underline_y },
+                underline_color,
+            );
+        }
+    }
 
     return result;
 }

@@ -146,6 +146,8 @@ pub fn render(orchestrator: *zui.Orchestrator, rectangle: raylib.Rectangle, opti
             const action_result: zui.button.Result = zui.button.render(orchestrator, label, action_rectangle, .{
                 .background_hovered_color = background_hovered_color,
                 .background_active_color = background_active_color,
+                .label_hovered_color = theme.palette.text_primary,
+                .label_active_color = theme.palette.text_primary,
                 .visible_glyph_centering = true,
             });
 
@@ -169,7 +171,7 @@ pub fn render(orchestrator: *zui.Orchestrator, rectangle: raylib.Rectangle, opti
         std.debug.assert(drag_rectangle.width <= rectangle.width);
 
         const drag_id: zui.Id = orchestrator.get_id("drag");
-        const drag_item_state: zui.ItemState = orchestrator.update_item(drag_rectangle, drag_id);
+        const drag_item_state: zui.ItemState = orchestrator.update_item(drag_rectangle, drag_id, .{});
         if (drag_item_state.claimed) {
             if (orchestrator.mouse_state.pressed) orchestrator.mouse_state.start_drag();
 

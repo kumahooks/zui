@@ -184,7 +184,7 @@ test "Orchestrator.update_item hover ownership" {
     };
 
     // outside `rectangle`, with no action being done, both `claimed` and `hovered` are false.
-    var item_state: zui.ItemState = orchestrator.update_item(rectangle, id);
+    var item_state: zui.ItemState = orchestrator.update_item(rectangle, id, .{});
     try std.testing.expectEqual(false, item_state.claimed);
     try std.testing.expectEqual(false, item_state.hovered);
     try std.testing.expectEqual(zui.id_none, orchestrator.claimed_item_id);
@@ -192,7 +192,7 @@ test "Orchestrator.update_item hover ownership" {
 
     // once calling `update_item` with the mouse position inside `rectangle`, `hovered` is expected to be true.
     orchestrator.mouse_state.position = .{ .x = 16, .y = 16 };
-    item_state = orchestrator.update_item(rectangle, id);
+    item_state = orchestrator.update_item(rectangle, id, .{});
     try std.testing.expectEqual(false, item_state.claimed);
     try std.testing.expectEqual(true, item_state.hovered);
     try std.testing.expectEqual(zui.id_none, orchestrator.claimed_item_id);
@@ -200,7 +200,7 @@ test "Orchestrator.update_item hover ownership" {
 
     // leaving the rectangle without an action lets the owner clear its own hover.
     orchestrator.mouse_state.position = .{ .x = 100, .y = 100 };
-    item_state = orchestrator.update_item(rectangle, id);
+    item_state = orchestrator.update_item(rectangle, id, .{});
     try std.testing.expectEqual(false, item_state.claimed);
     try std.testing.expectEqual(false, item_state.hovered);
     try std.testing.expectEqual(zui.id_none, orchestrator.hover_item_id);
@@ -219,21 +219,21 @@ test "Orchestrator.update_item press and hold lifecycle" {
     };
 
     // when just hovering inside the rectangle, the claimed state remains false.
-    var item_state: zui.ItemState = orchestrator.update_item(rectangle, id);
+    var item_state: zui.ItemState = orchestrator.update_item(rectangle, id, .{});
     try std.testing.expectEqual(false, item_state.claimed);
     try std.testing.expectEqual(true, item_state.hovered);
 
     // with a mouse press and hold, `claimed` becomes true.
     orchestrator.mouse_state.pressed = true;
     orchestrator.mouse_state.held = true;
-    item_state = orchestrator.update_item(rectangle, id);
+    item_state = orchestrator.update_item(rectangle, id, .{});
     try std.testing.expectEqual(true, item_state.claimed);
     try std.testing.expectEqual(true, item_state.hovered);
     try std.testing.expectEqual(id, orchestrator.claimed_item_id);
 
     // while holding, the state remains the same.
     orchestrator.mouse_state.pressed = false;
-    item_state = orchestrator.update_item(rectangle, id);
+    item_state = orchestrator.update_item(rectangle, id, .{});
     try std.testing.expectEqual(true, item_state.claimed);
     try std.testing.expectEqual(true, item_state.hovered);
     try std.testing.expectEqual(id, orchestrator.claimed_item_id);
@@ -245,7 +245,7 @@ test "Orchestrator.update_item press and hold lifecycle" {
 
     // now the mouse is not inside `rectangle` anymore, while `held` is still true, so `hovered` is false and `claimed` remains.
     orchestrator.mouse_state.position = .{ .x = 16, .y = 35 };
-    item_state = orchestrator.update_item(rectangle, id);
+    item_state = orchestrator.update_item(rectangle, id, .{});
     try std.testing.expectEqual(true, item_state.claimed);
     try std.testing.expectEqual(false, item_state.hovered);
     try std.testing.expectEqual(zui.id_none, orchestrator.hover_item_id);
@@ -254,7 +254,7 @@ test "Orchestrator.update_item press and hold lifecycle" {
     orchestrator.mouse_state.pressed = false;
     orchestrator.mouse_state.held = false;
     orchestrator.mouse_state.released = true;
-    item_state = orchestrator.update_item(rectangle, id);
+    item_state = orchestrator.update_item(rectangle, id, .{});
     try std.testing.expectEqual(true, item_state.claimed);
     try std.testing.expectEqual(false, item_state.hovered);
 
@@ -264,7 +264,7 @@ test "Orchestrator.update_item press and hold lifecycle" {
 
     // next frame nothing is claimed or hovered anymore.
     orchestrator.mouse_state.released = false;
-    item_state = orchestrator.update_item(rectangle, id);
+    item_state = orchestrator.update_item(rectangle, id, .{});
     try std.testing.expectEqual(false, item_state.claimed);
     try std.testing.expectEqual(false, item_state.hovered);
 }
@@ -283,7 +283,7 @@ test "Orchestrator.update_item press outside claims nothing" {
     // with a mouse press and hold, but outside `rectangle`, both `claimed` and `hovered` remain false.
     orchestrator.mouse_state.pressed = true;
     orchestrator.mouse_state.held = true;
-    var item_state: zui.ItemState = orchestrator.update_item(rectangle, id);
+    var item_state: zui.ItemState = orchestrator.update_item(rectangle, id, .{});
     try std.testing.expectEqual(false, item_state.claimed);
     try std.testing.expectEqual(false, item_state.hovered);
     try std.testing.expectEqual(zui.id_none, orchestrator.claimed_item_id);
@@ -297,7 +297,7 @@ test "Orchestrator.update_item press outside claims nothing" {
     orchestrator.mouse_state.pressed = false;
     orchestrator.mouse_state.held = false;
     orchestrator.mouse_state.released = true;
-    item_state = orchestrator.update_item(rectangle, id);
+    item_state = orchestrator.update_item(rectangle, id, .{});
     try std.testing.expectEqual(false, item_state.claimed);
     try std.testing.expectEqual(false, item_state.hovered);
 
@@ -326,7 +326,7 @@ test "Orchestrator.update_item state is properly owned by an item on hold" {
     };
 
     // inside `rectangle_second`, with no action being done.
-    var item_state: zui.ItemState = orchestrator.update_item(rectangle_second, id_second);
+    var item_state: zui.ItemState = orchestrator.update_item(rectangle_second, id_second, .{});
     try std.testing.expectEqual(false, item_state.claimed);
     try std.testing.expectEqual(true, item_state.hovered);
     try std.testing.expectEqual(id_second, orchestrator.hover_item_id);
@@ -334,7 +334,7 @@ test "Orchestrator.update_item state is properly owned by an item on hold" {
     // pressing inside `rectangle_second`.
     orchestrator.mouse_state.pressed = true;
     orchestrator.mouse_state.held = true;
-    item_state = orchestrator.update_item(rectangle_second, id_second);
+    item_state = orchestrator.update_item(rectangle_second, id_second, .{});
     try std.testing.expectEqual(true, item_state.claimed);
     try std.testing.expectEqual(true, item_state.hovered);
     try std.testing.expectEqual(id_second, orchestrator.claimed_item_id);
@@ -349,11 +349,11 @@ test "Orchestrator.update_item state is properly owned by an item on hold" {
     // `rectangle_first` can't own it while `held` is true, as the `claimed` state is still owned by `rectangle_second`.
     orchestrator.mouse_state.position = .{ .x = 16, .y = 16 };
 
-    item_state = orchestrator.update_item(rectangle_second, id_second);
+    item_state = orchestrator.update_item(rectangle_second, id_second, .{});
     try std.testing.expectEqual(true, item_state.claimed);
     try std.testing.expectEqual(false, item_state.hovered);
 
-    item_state = orchestrator.update_item(rectangle_first, id_first);
+    item_state = orchestrator.update_item(rectangle_first, id_first, .{});
     try std.testing.expectEqual(false, item_state.claimed);
     try std.testing.expectEqual(false, item_state.hovered);
 
@@ -381,14 +381,14 @@ test "Orchestrator.update_item release over another item" {
     };
 
     // inside `rectangle_second`, with no action being done.
-    var item_state: zui.ItemState = orchestrator.update_item(rectangle_second, id_second);
+    var item_state: zui.ItemState = orchestrator.update_item(rectangle_second, id_second, .{});
     try std.testing.expectEqual(true, item_state.hovered);
     try std.testing.expectEqual(false, item_state.claimed);
 
     // press and hold within `rectangle_second`.
     orchestrator.mouse_state.pressed = true;
     orchestrator.mouse_state.held = true;
-    item_state = orchestrator.update_item(rectangle_second, id_second);
+    item_state = orchestrator.update_item(rectangle_second, id_second, .{});
     try std.testing.expectEqual(true, item_state.claimed);
 
     orchestrator.mouse_state.pressed = false;
@@ -398,11 +398,11 @@ test "Orchestrator.update_item release over another item" {
     // moving the mouse over `rectangle_first`, while `rectangle_second` owns `claimed`.
     orchestrator.mouse_state.position = .{ .x = 16, .y = 16 };
 
-    item_state = orchestrator.update_item(rectangle_second, id_second);
+    item_state = orchestrator.update_item(rectangle_second, id_second, .{});
     try std.testing.expectEqual(true, item_state.claimed);
     try std.testing.expectEqual(false, item_state.hovered);
 
-    item_state = orchestrator.update_item(rectangle_first, id_first);
+    item_state = orchestrator.update_item(rectangle_first, id_first, .{});
     try std.testing.expectEqual(false, item_state.claimed);
     try std.testing.expectEqual(false, item_state.hovered);
 
@@ -411,11 +411,11 @@ test "Orchestrator.update_item release over another item" {
     orchestrator.mouse_state.held = false;
     orchestrator.mouse_state.released = true;
 
-    item_state = orchestrator.update_item(rectangle_second, id_second);
+    item_state = orchestrator.update_item(rectangle_second, id_second, .{});
     try std.testing.expectEqual(true, item_state.claimed);
     try std.testing.expectEqual(false, item_state.hovered);
 
-    item_state = orchestrator.update_item(rectangle_first, id_first);
+    item_state = orchestrator.update_item(rectangle_first, id_first, .{});
     try std.testing.expectEqual(false, item_state.claimed);
     try std.testing.expectEqual(true, item_state.hovered);
 
@@ -430,7 +430,7 @@ test "Orchestrator.update_item release over another item" {
 
     // at the next frame, `rectangle_first` is still hovered.
     orchestrator.mouse_state.released = false;
-    item_state = orchestrator.update_item(rectangle_first, id_first);
+    item_state = orchestrator.update_item(rectangle_first, id_first, .{});
     try std.testing.expectEqual(false, item_state.claimed);
     try std.testing.expectEqual(true, item_state.hovered);
 }
@@ -455,31 +455,31 @@ test "Orchestrator.update_item hover transfers without an action" {
 
     // the pointer starts inside `rectangle_second`, which claims the hover.
     orchestrator.mouse_state.position = .{ .x = 61, .y = 61 };
-    var item_state: zui.ItemState = orchestrator.update_item(rectangle_second, id_second);
+    var item_state: zui.ItemState = orchestrator.update_item(rectangle_second, id_second, .{});
     try std.testing.expectEqual(true, item_state.hovered);
     try std.testing.expectEqual(id_second, orchestrator.hover_item_id);
 
     // moving into `rectangle_first` without any action transfers the hover ownership.
     orchestrator.mouse_state.position = .{ .x = 16, .y = 16 };
-    item_state = orchestrator.update_item(rectangle_first, id_first);
+    item_state = orchestrator.update_item(rectangle_first, id_first, .{});
     try std.testing.expectEqual(true, item_state.hovered);
     try std.testing.expectEqual(id_first, orchestrator.hover_item_id);
 
-    item_state = orchestrator.update_item(rectangle_second, id_second);
+    item_state = orchestrator.update_item(rectangle_second, id_second, .{});
     try std.testing.expectEqual(false, item_state.hovered);
     try std.testing.expectEqual(id_first, orchestrator.hover_item_id);
 
     // changing the position then changes the hover ownership.
     orchestrator.mouse_state.position = .{ .x = 61, .y = 61 };
-    item_state = orchestrator.update_item(rectangle_second, id_second);
+    item_state = orchestrator.update_item(rectangle_second, id_second, .{});
     try std.testing.expectEqual(true, item_state.hovered);
 
     orchestrator.mouse_state.position = .{ .x = 16, .y = 16 };
-    item_state = orchestrator.update_item(rectangle_second, id_second);
+    item_state = orchestrator.update_item(rectangle_second, id_second, .{});
     try std.testing.expectEqual(false, item_state.hovered);
     try std.testing.expectEqual(zui.id_none, orchestrator.hover_item_id);
 
-    item_state = orchestrator.update_item(rectangle_first, id_first);
+    item_state = orchestrator.update_item(rectangle_first, id_first, .{});
     try std.testing.expectEqual(true, item_state.hovered);
     try std.testing.expectEqual(id_first, orchestrator.hover_item_id);
 }
@@ -500,7 +500,7 @@ test "Orchestrator.update_item press outside any area claims nothing" {
     orchestrator.mouse_state.pressed = true;
     orchestrator.mouse_state.held = true;
 
-    var item_state: zui.ItemState = orchestrator.update_item(rectangle, id);
+    var item_state: zui.ItemState = orchestrator.update_item(rectangle, id, .{});
     try std.testing.expectEqual(false, item_state.claimed);
     try std.testing.expectEqual(false, item_state.hovered);
     try std.testing.expectEqual(zui.id_none, orchestrator.claimed_item_id);
@@ -509,7 +509,7 @@ test "Orchestrator.update_item press outside any area claims nothing" {
     orchestrator.mouse_state.position = .{ .x = 16, .y = 16 };
     orchestrator.mouse_state.pressed = false;
 
-    item_state = orchestrator.update_item(rectangle, id);
+    item_state = orchestrator.update_item(rectangle, id, .{});
     try std.testing.expectEqual(false, item_state.claimed);
     try std.testing.expectEqual(false, item_state.hovered);
     try std.testing.expectEqual(zui.id_none, orchestrator.claimed_item_id);
@@ -519,7 +519,7 @@ test "Orchestrator.update_item press outside any area claims nothing" {
     orchestrator.mouse_state.held = false;
     orchestrator.mouse_state.released = true;
 
-    item_state = orchestrator.update_item(rectangle, id);
+    item_state = orchestrator.update_item(rectangle, id, .{});
     try std.testing.expectEqual(false, item_state.claimed);
     try std.testing.expectEqual(true, item_state.hovered);
     try std.testing.expectEqual(id, orchestrator.hover_item_id);

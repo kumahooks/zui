@@ -27,13 +27,12 @@ pub fn render(orchestrator: *const zui.Orchestrator, text: [:0]const u8, rectang
     std.debug.assert(rectangle.height >= 0);
 
     const font_size: f32 = options.font_size orelse orchestrator.theme.typography.size;
-    const font_spacing: f32 = options.font_spacing orelse orchestrator.theme.typography.spacing;
-    const color: raylib.Color = options.color orelse orchestrator.theme.palette.text_primary;
-
     std.debug.assert(std.math.isFinite(font_size));
     std.debug.assert(font_size > 0);
+    const font_spacing: f32 = options.font_spacing orelse orchestrator.theme.typography.spacing;
     std.debug.assert(std.math.isFinite(font_spacing));
     std.debug.assert(font_spacing >= 0);
+    const color: raylib.Color = options.color orelse orchestrator.theme.palette.text_primary;
 
     // TODO: `raylib.measureTextEx` could become expensive eventually, probably needs to be improved at some point.
     const size: raylib.Vector2 = raylib.measureTextEx(orchestrator.theme.typography.font, text, font_size, font_spacing);

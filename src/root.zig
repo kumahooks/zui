@@ -3,14 +3,14 @@
 //! `Orchestrator` owns the only state that survives between frames:
 //!     - the mouse snapshot and gestures;
 //!     - fixed-capacity layout and identity stacks;
-//!     - the ids owning hover and the current claim.
+//!     - the ids owning hover and the current claim/focus.
 //!
 //! Nothing is allocated. A frame is basically:
 //!     1. update_start(page)                       -> push_layout(page), mouse_state.update()
 //!         a. push_layout(body)                    -> nested body rectangle
 //!         b. declare_layout_row(widths, height, options)
 //!         c. next_layout()                        -> screen rectangle from the row snapshot
-//!         d. update_item(rectangle, id)           -> ItemState
+//!         d. update_item(rectangle, id, options)  -> ItemState
 //!         e. pop_layout()
 //!     2. update_finish()                          -> asserts stacks are balanced and releases the claimed item
 //!
@@ -23,6 +23,7 @@ pub const header = @import("header.zig");
 pub const layout = @import("layout.zig");
 pub const mouse = @import("mouse.zig");
 pub const text = @import("text.zig");
+pub const text_input = @import("text_input.zig");
 pub const theme = @import("theme.zig");
 
 /// An item identity, derived from given bytes.
@@ -43,12 +44,18 @@ comptime {
     std.debug.assert(layout_stack_capacity > 0);
 }
 
-/// The hover and claim ownership of one item.
+/// The hover and claim/focus ownership of one item.
 pub const ItemState = struct {
     /// The item owns the mouse pointer hovering over it.
     hovered: bool,
-    /// The item has claimed the mouse press until release.
+    /// The item owns the mouse click.
     claimed: bool,
+};
+
+/// The item interaction options.
+pub const ItemOptions = struct {
+    /// Hold the claimed focus after a completed click until another item claims or the focus is cleared.
+    hold_claim: bool = false,
 };
 
 pub const Orchestrator = struct {
@@ -66,8 +73,17 @@ pub const Orchestrator = struct {
     id_stack_length: u8 = 0,
     /// Item owning hover, or `id_none`. Written only by `update_item`.
     hover_item_id: Id = id_none,
-    /// Item owning the current press, or `id_none`. Written by `update_item` and cleared by `update_finish`.
+    /// Item owning the current press/focus, or `id_none`. Written by `update_item` and released by `update_finish`.
     claimed_item_id: Id = id_none,
+    /// Whether the claimed item persists the focus after mouse-up.
+    claimed_item_hold_active: bool = false,
+    /// Whether the claimed item called `update_item` while owning the claim this frame. Cleared by `update_finish`.
+    claimed_item_active_this_frame: bool = false,
+
+    /// Desired cursor for the current frame. Cleared on `update_start` and `update_finish`.
+    requested_cursor: ?raylib.MouseCursor = null,
+    /// Last cursor applied to raylib, cached across frames.
+    applied_cursor: raylib.MouseCursor = .default,
 
     mouse_state: mouse.MouseState = .{
         .position = .{ .x = 0, .y = 0 },
@@ -92,29 +108,51 @@ pub const Orchestrator = struct {
         std.debug.assert(std.math.isFinite(page.height));
         std.debug.assert(page.height >= 0);
 
+        self.requested_cursor = null;
+
         // defines the app's root page layout, which represents the whole window screen.
         self.push_layout(page);
 
         self.mouse_state.update();
     }
 
-    /// Ends a frame, releasing the claimed item once the mouse is up.
+    /// Ends a frame, releasing claims and clearing focus that was not refreshed this frame.
     pub fn update_finish(self: *Self) void {
         std.debug.assert(self.id_stack_length == 0);
         std.debug.assert(self.layout_stack_length == 1); // only the app's root page layout should remain here.
 
         self.layout_stack_length = 0;
 
+        // releases the claim of items that stopped rendering.
+        if (self.claimed_item_id != id_none and !self.claimed_item_active_this_frame) {
+            self.claimed_item_id = id_none;
+            self.claimed_item_hold_active = false;
+        }
+        self.claimed_item_active_this_frame = false;
+
+        // resolves the desired cursor for this frame and calls into raylib only on change.
+        const desired_cursor: raylib.MouseCursor = self.requested_cursor orelse .default;
+        if (desired_cursor != self.applied_cursor) {
+            raylib.setMouseCursor(desired_cursor);
+            self.applied_cursor = desired_cursor;
+        }
+        self.requested_cursor = null;
+
+        // nothing to be done anymore if the mouse is being held down.
         if (self.mouse_state.held) return;
 
-        self.claimed_item_id = id_none;
+        // clears claims that does not persist focus across frames.
+        if (!self.claimed_item_hold_active) {
+            self.claimed_item_id = id_none;
+        }
+
         self.mouse_state.end_drag();
     }
 
-    /// Updates hover and claimed ownership for the item occupying `rectangle`, and reports what the item now owns.
+    /// Updates hover and claimed/focus ownership for the item occupying `rectangle`, and reports what the item now owns.
     ///
     /// Must run after `update_start` and before `update_finish`, within a widget renderer.
-    pub fn update_item(self: *Self, rectangle: raylib.Rectangle, id: Id) ItemState {
+    pub fn update_item(self: *Self, rectangle: raylib.Rectangle, id: Id, options: ItemOptions) ItemState {
         std.debug.assert(id != id_none);
         std.debug.assert(std.math.isFinite(rectangle.x));
         std.debug.assert(rectangle.x >= 0);
@@ -137,19 +175,49 @@ pub const Orchestrator = struct {
             }
         }
 
+        // pressing outside the claimed item clears its focus.
+        if (self.claimed_item_id == id and self.mouse_state.pressed and !is_mouse_pointer_inside) {
+            self.claimed_item_id = id_none;
+            self.claimed_item_hold_active = false;
+            self.claimed_item_active_this_frame = false;
+        }
+
         // the area where the press happened claims the item under the pointer.
         if (self.mouse_state.pressed and is_mouse_pointer_inside) {
+            // drops the previous claim's drag before taking ownership of this new item.
             if (self.claimed_item_id != id) {
                 self.mouse_state.end_drag();
+                self.claimed_item_hold_active = false;
             }
 
             self.claimed_item_id = id;
         }
 
+        const is_hovered: bool = self.hover_item_id == id;
+        if (self.claimed_item_id == id) {
+            self.claimed_item_active_this_frame = true;
+
+            // a completed click decides whether this claim persists after mouse-up.
+            if (is_hovered and self.mouse_state.released) {
+                self.claimed_item_hold_active = options.hold_claim;
+            } else if (self.claimed_item_hold_active and !options.hold_claim and !self.mouse_state.held) {
+                self.claimed_item_id = id_none;
+                self.claimed_item_hold_active = false;
+                self.claimed_item_active_this_frame = false;
+            }
+        }
+
         return .{
-            .hovered = self.hover_item_id == id,
+            .hovered = is_hovered,
             .claimed = self.claimed_item_id == id,
         };
+    }
+
+    /// Requests a mouse cursor for the current frame.
+    ///
+    /// The last request wins. Requests are resolved once in `update_finish` and only reach raylib when the cursor changes.
+    pub fn request_cursor(self: *Self, cursor: raylib.MouseCursor) void {
+        self.requested_cursor = cursor;
     }
 
     /// Returns whether `mouse_state.position` is within `rectangle`.
