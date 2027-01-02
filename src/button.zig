@@ -87,7 +87,8 @@ pub fn render(orchestrator: *zui.Orchestrator, rectangle: raylib.Rectangle, opti
             color = label_hovered_color;
         }
     }
-    zui.text.render(orchestrator, options.label, rectangle, .{
+    zui.text.render(orchestrator, rectangle, .{
+        .text = options.label,
         .color = color,
         .alignment = options.label_alignment,
         .font_size = label_font_size,

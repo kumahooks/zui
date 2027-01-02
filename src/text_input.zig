@@ -59,7 +59,8 @@ pub fn render(orchestrator: *zui.Orchestrator, rectangle: raylib.Rectangle, opti
     if (options.label) |label| {
         // text input label is only rendered if the item is not claimed (it renders as a hint within the input box).
         if (!item_state.claimed) {
-            zui.text.render(orchestrator, label, rectangle, .{
+            zui.text.render(orchestrator, rectangle, .{
+                .text = label,
                 .color = orchestrator.theme.palette.text_muted,
                 .font_size = label_size,
                 .font_spacing = label_spacing,

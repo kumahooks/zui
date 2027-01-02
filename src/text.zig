@@ -8,6 +8,8 @@ const zui = @import("root.zig");
 pub const Alignment = enum { left, center, right };
 
 pub const Options = struct {
+    text: [:0]const u8,
+
     font_size: ?f32 = null,
     font_spacing: ?f32 = null,
     visible_glyph_centering: bool = false,
@@ -16,7 +18,7 @@ pub const Options = struct {
     alignment: Alignment = .left,
 };
 
-pub fn render(orchestrator: *const zui.Orchestrator, text: [:0]const u8, rectangle: raylib.Rectangle, options: Options) void {
+pub fn render(orchestrator: *const zui.Orchestrator, rectangle: raylib.Rectangle, options: Options) void {
     std.debug.assert(std.math.isFinite(rectangle.x));
     std.debug.assert(rectangle.x >= 0);
     std.debug.assert(std.math.isFinite(rectangle.y));
@@ -35,12 +37,12 @@ pub fn render(orchestrator: *const zui.Orchestrator, text: [:0]const u8, rectang
     const color: raylib.Color = options.color orelse orchestrator.theme.palette.text_primary;
 
     // TODO: `raylib.measureTextEx` could become expensive eventually, probably needs to be improved at some point.
-    const size: raylib.Vector2 = raylib.measureTextEx(orchestrator.theme.typography.font, text, font_size, font_spacing);
+    const size: raylib.Vector2 = raylib.measureTextEx(orchestrator.theme.typography.font, options.text, font_size, font_spacing);
 
     var text_width: f32 = size.x;
     var visible_glyph_offset_x: f32 = 0;
     if (options.visible_glyph_centering and options.alignment != .left) {
-        const codepoint_count: i32 = raylib.getCodepointCount(text);
+        const codepoint_count: i32 = raylib.getCodepointCount(options.text);
         std.debug.assert(codepoint_count >= 0);
 
         if (codepoint_count == 1) {
@@ -49,7 +51,7 @@ pub fn render(orchestrator: *const zui.Orchestrator, text: [:0]const u8, rectang
             std.debug.assert(font_scale > 0);
 
             var codepoint_size: i32 = 0;
-            const codepoint: i32 = raylib.getCodepoint(text, &codepoint_size);
+            const codepoint: i32 = raylib.getCodepoint(options.text, &codepoint_size);
             std.debug.assert(codepoint_size > 0);
 
             const glyph: raylib.GlyphInfo = raylib.getGlyphInfo(orchestrator.theme.typography.font, codepoint);
@@ -74,5 +76,5 @@ pub fn render(orchestrator: *const zui.Orchestrator, text: [:0]const u8, rectang
     std.debug.assert(std.math.isFinite(draw_x));
     std.debug.assert(std.math.isFinite(draw_y));
 
-    raylib.drawTextEx(orchestrator.theme.typography.font, text, .{ .x = draw_x, .y = draw_y }, font_size, font_spacing, color);
+    raylib.drawTextEx(orchestrator.theme.typography.font, options.text, .{ .x = draw_x, .y = draw_y }, font_size, font_spacing, color);
 }

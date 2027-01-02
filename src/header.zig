@@ -114,7 +114,8 @@ pub fn render(orchestrator: *zui.Orchestrator, rectangle: raylib.Rectangle, opti
     // with or without title, the fill space from the left must remain.
     const title_rectangle: raylib.Rectangle = orchestrator.next_layout();
     if (options.title) |title| {
-        zui.text.render(orchestrator, title, title_rectangle, .{
+        zui.text.render(orchestrator, title_rectangle, .{
+            .text = title,
             .color = options.title_color orelse theme.palette.accent_link,
             .alignment = .left,
         });
