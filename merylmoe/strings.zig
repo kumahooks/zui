@@ -1,5 +1,4 @@
 //! The strings module is where all of the user-facing text are centralized at.
-
 const std = @import("std");
 
 pub const window_title: [:0]const u8 = "meryl.moe";

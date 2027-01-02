@@ -1,5 +1,4 @@
 //! The main layout constants of the application.
-
 const std = @import("std");
 
 const raylib = @import("raylib");
